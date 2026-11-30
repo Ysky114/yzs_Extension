@@ -4744,20 +4744,26 @@ const skills = {
 			end: {
 				locked: true,
 				enable: "phaseUse",
-				prompt: "从奈落之底召回死去角色的灵魂，令其重新加入游戏(无初始手牌)，然后你失去【来自深渊】",
+				prompt: "请选择所有死亡角色并确认：失去【来自深渊】，然后令其重新加入游戏（体力值和体力上限恢复至初始状态，无初始手牌）",
 				skillAnimation: true,
-				filterTarget(card, player, target) {
-					return game.dead.includes(target);
-				},
 				filter(event, player) {
 					if (player.countMark("MadeInAbyss_yzs") != 6) return false;
 					return game.dead.length > 0;
 				},
-				selectTarget: [0, Infinity],
+				filterTarget(card, player, target) {
+					return game.dead.includes(target);
+				},
+				selectTarget: [1, Infinity],
 				multitarget: true,
 				multiline: true,
 				deadTarget: true,
+				filterOk() {
+					return game.dead.length > 0 && ui.selected.targets.length === game.dead.length && game.dead.every(target => ui.selected.targets.includes(target));
+				},
 				async content(event, trigger, player) {
+					// 复活会修改 game.dead，按已确认的目标名单依次结算。
+					const targets = event.targets.slice();
+					if (!targets.length) return;
 					player.removeSkill("MadeInAbyss_yzs")
 					player.removeTip("MadeInAbyss_yzs_record");
 					player.awakenSkill(event.name);
@@ -4769,7 +4775,8 @@ const skills = {
 							game.yzs_playBackgroundMusic();
 						}, { once: true });
 					});
-					for (let target of event.targets) {
+					for (const target of targets) {
+						if (!game.dead.includes(target)) continue;
 						let hp = lib.character[target.name].hp
 						if (!hp) hp = target.maxHp
 						await target.reviveEvent(hp);

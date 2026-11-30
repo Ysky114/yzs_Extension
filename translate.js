@@ -1177,7 +1177,7 @@ const translates = {
 <font color="#ffeac2">①重铸1张牌</font> ②弃置1张牌 ③弃置全部手牌 ④失去2点体力 ⑤翻至背面 ⑥失去全部通常技和体力 ⑦死亡。<br>
 然后若之点数为A，转换至下一项。<br>
     转换至②/⑤时，你获得${get.poptip("BlazeLeap_yzs")}/${get.poptip("YourWorth_yzs")}。<br>
-    出牌阶段若当前项为⑦，你可失去本技能，然后令任意名角色重新加入游戏（无初始手牌）。`,
+    出牌阶段若当前项为⑦，你可失去本技能，然后令所有死亡角色重新加入游戏（无初始手牌）。`,
 	BlazeLeap_yzs: `无尽锤`,
 	BlazeLeap_yzs_info: `你可将1张牌当做${get.poptip("kuangchangbaozha_yzs")}使用，若转化底牌不为武器牌，本技能本回合失效。`,
 	YourWorth_yzs: `白笛`,
@@ -1746,7 +1746,7 @@ const translates = {
 	tianyubaojun_yzs_info: `锁定技：你的摸牌数、出【杀】数和手牌上限为X（X为你体力上限）。`,
 
 	huizhen_yzs: `绘帧`,
-	huizhen_yzs_info: `出牌阶段开始时，你可声明你接下来使用或打出的3张牌的点数顺序，则你不依顺序使用或打出牌时，清除顺序且本回合不可再使用或打出牌。`,
+	huizhen_yzs_info: `出牌阶段限1次：你声明你接下来使用或打出的3张牌的点数顺序，则你不依顺序使用或打出牌时，清除顺序且本回合不可再使用或打出牌。`,
 	toushezhoufa_yzs: `投射咒法`,
 	toushezhoufa_yzs_info: `你发动${get.poptip("huizhen_yzs")}时摸2张牌。<br>你对其他角色造成伤害时，若其未有声明点数，可令其发动【绘帧】。<br>
 	你依顺序使用或打出完【绘帧】声明的点数后，可再次发动【绘帧】。<br>你的【杀】伤害为X（X为你本回合额外发动【绘帧】次数且至多为3）。`,

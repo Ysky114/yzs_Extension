@@ -8531,14 +8531,12 @@ const skills = {
 				}
 			},
 		},
-		priority: -3,
-		trigger: {
-			player:"phaseUseBegin"
+		enable: "phaseUse",
+		usable: 1,
+		ai: {
+			order: 10,
+			result: { player: 1 },
 		},
-		check(event, player) {
-			return player.isPhaseUsing();
-		},
-		frequent:true,
 		async content(event, trigger, player) {
 			let choiceList1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i=>i=[i+0.1,i])
 			let choiceList2 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(i => i = [i + 0.2, i])

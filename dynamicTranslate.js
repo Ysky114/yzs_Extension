@@ -417,7 +417,7 @@ const dynamicTranslates = {
 		str += `<br>然后若之点数为A，转轮至下一项。你摸牌数为当前项序号`
 		str += `<small>(${player.countMark("MadeInAbyss_yzs") + 1})</small>`
 		str+=`。<br>转轮至②/⑤时，你获得${get.poptip("BlazeLeap_yzs")}/${get.poptip("YourWorth_yzs")}。<br>
-    出牌阶段若当前项为⑦，你可失去本技能，然后令任意名角色重新加入游戏（无初始手牌）。`
+    出牌阶段若当前项为⑦，你可失去本技能，然后令所有死亡角色重新加入游戏（无初始手牌）。`
 		return str;
 	},
 	chaoren_yzs(player) {
