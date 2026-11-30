@@ -5862,6 +5862,7 @@ const skills = {
 		},
 	},
 	"sheshen_yzs": {
+		group: ["sheshen_yzs_effect"],
 		logTarget: "player",
 		trigger: {
 			global: "damageBegin4",
@@ -5898,9 +5899,11 @@ const skills = {
 				locked: true,
 				forced: true,
 				trigger: { global: "phaseEnd" },
+				filter(event, player) {
+					return player.getHistory('damage').length > 0
+				},
 				async content(event, trigger, player) {
 					await player.recover();
-					await player.removeSkill("sheshen_yzs_effect")
 				}
 			}
 		}

@@ -1635,7 +1635,7 @@ const skills = {
 			}
 		},
 		forced: true,
-	//	usable:2,
+		usable:2,
 		locked: true,
 		trigger: {
 			player: "damageBegin3",
@@ -9541,7 +9541,7 @@ const skills = {
 					return event.card?.storage?.xuanzhan_yzs
 				},
 				async content(event, trigger, player) {
-				//	await player.draw();
+					await player.draw();
 					const { cards } = trigger;
 					let name = cards[0].name;
 					if (lib.card[name].notarget) return;

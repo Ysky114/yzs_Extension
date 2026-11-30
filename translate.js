@@ -371,7 +371,7 @@ const translates = {
 	angryXU_yzs: "怒鲛",
 	angryXU_yzs_info: `锁定技：你的【杀】视为${get.poptip("spear_yzs")}。你不可成为【过河拆桥】的目标。你可将黑色手牌当做【过河拆桥】使用。`,
 	sheshen_yzs: "舍身",
-	sheshen_yzs_info: `其他角色受到伤害时，若伤害来源不为你，你可无效之并受到伤害来源造成的等量+1点伤害。若如此做，本回合结束时你恢复1点体力`,
+	sheshen_yzs_info: `其他角色受到伤害时，若伤害来源不为你，你可无效之并受到伤害来源造成的等量+1点伤害。<br>你受到过伤害的回合结束时恢复1点体力`,
 	undyinghero_yzs: "不灭英雄",
 	undyinghero_yzs_info: `觉醒技：你受到伤害后获得等量点【决心】，上限为9。你摸牌数+X/2（X为【决心】数，向上取整）。<br>
     你濒死时，若【决心】已达上限，恢复全部体力并获得9点护甲，然后觉醒：你受到非零伤害+1、你的【闪】视为【矛】、你回合开始时扣减1点体力上限。`,
@@ -846,7 +846,7 @@ const translates = {
 	你进入濒死时，可恢复体力至下限，并将牌堆顶恢复量张牌加入【源晶】，然后令${get.poptip("jiandun_yzs")}本回合失效。<br>
     出牌阶段结束时，若你有同点数的【源晶】，你死亡。`,
 	huimiezitai_yzs: "毁灭姿态",
-	huimiezitai_yzs_info: `锁定技：你造成或受到非零伤害时亮出牌堆顶2张牌，获得其中与【源晶】点数不同的牌，然后令伤害+X(剩余牌数)<br>
+	huimiezitai_yzs_info: `锁定技：每回合限2次：你造成或受到非零伤害时亮出牌堆顶2张牌，获得其中与【源晶】点数不同的牌，然后令伤害+X(剩余牌数)<br>
     出牌阶段限1次：你用任意张手牌替换等量张【源晶】。`,
 	jiandun_yzs: "坚盾",
 	jiandun_yzs_info: `其他角色受到伤害时，若伤害来源不为你，你可弃置1张【杀】，然后无效之并受到伤害来源造成的等量点伤害。`,
@@ -1026,7 +1026,7 @@ const translates = {
 	AirFazen_yzs_info: `锁定技：每回合限1次：场上角色使用<font color="#f43e96">单目标转化牌</font>时，你可摸1张牌，然后<font color="#f43e96">记录此牌牌名</font>。<br>
     每回合每种牌名限1次：你可将手牌当做<font color="#f43e96">记录过的牌</font>使用。`,
 	xuanzhan_yzs: "旋斩",
-	xuanzhan_yzs_info: `需要时，你可将1张<font color="#f43e96">非延时锦囊牌</font>当做普通【杀】使用，然后可将1张【杀】当做<font color="#f43e96">前者的底牌</font>使用。`,
+	xuanzhan_yzs_info: `需要时，你可将1张<font color="#f43e96">非延时锦囊牌</font>当做普通【杀】使用，然后摸1张牌并可将1张【杀】当做<font color="#f43e96">前者的底牌</font>使用。`,
 	huanwu_yzs: "幻武",
 	huanwu_yzs_info:`锁定技：你视为拥有<font color="#f43e96">【仁王盾】</font>的装备效果。<br>
     每名角色的回合开始时，你可将1张<font color="#f43e96">装备牌</font>当做任意基本牌使用，并用<font color="#f43e96">此牌</font>替换<font color="#f43e96">上述牌名</font>。`,

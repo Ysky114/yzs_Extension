@@ -1,6 +1,6 @@
 {
-  "version": "0.99.5.5",
-  "update": "0.99.5.5",
+  "version": "0.99.5.6",
+  "update": "0.99.5.6",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -702,7 +702,7 @@
     "character.js": "b68bc6d9d1c8e5edbf733823157ddd53660ed673",
     "dynamicTranslate.js": "45e030b54340c377da692674bbef9ad132d5978b",
     "extension.css": "0cdc14624cafc2af6871d789775ccc5334a4186d",
-    "extension.js": "878f8f97d96daf403f034d6be0fcd36761e6bfad",
+    "extension.js": "69429c63af54b390ab32806418cf9474fdb1a886",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/settle.js": "98f23bec72188b521b71fdff6eb1bde7a51cbb24",
     "func/trigger.js": "245265a9fadbd32721ee7b173ffc3a85992e0f94",
@@ -1106,15 +1106,15 @@
     "info.json": "3ff39878a4eced961f4b20a11c2de8651ea5c8b2",
     "LICENSE": "8624bcdae55baeef00cd11d5dfcfa60f68710a02",
     "README.md": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
-    "skill.js": "dd9918554f3d4c88e03c5c920ab7361dc3158caa",
+    "skill.js": "d70358676936da1eaf7a90504f1c9706fe58572f",
     "skill1.js": "be8141e8760dcb9c9405a8ffaa6109a3ae1acbe4",
-    "skill2.js": "ec6390f28d6b4d7ab2ea55b22197423468fc4aa8",
+    "skill2.js": "1b71d6ef7412a4a0623c2ac0eda91742ce5ce0e3",
     "skill3.js": "19c1dca85e2fcff0801119025b3e671a7c1772ab",
     "skill4.js": "bf0038b4c33fa96779703335f3cccf015e76a22a",
     "skill5.js": "6187062ceb111dee4dab0530be662ba02c5fb08e",
     "skill6.js": "7ebf9b53b6c1c16ca08342c95ccc8cbdfa358af7",
     "skill7.js": "bfc2db2c969596c634d272307a9333b6ba23b074",
-    "translate.js": "c0c9714afa597d994e114434abd74c61ca0c371c",
+    "translate.js": "1a942f209f86ad862ee1ffe8458c3ab67e1c5f1f",
     "update.js": "eebba2bdf073b4b94bb2cccb8777424f17f8ef29"
   }
 }
