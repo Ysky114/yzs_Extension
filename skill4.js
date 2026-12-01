@@ -7397,7 +7397,7 @@ const skills = {
 		filter(event, player) {
 			if (!player.countDiscardableCards(player, "h")) return false
 			if (event.num <= 0) return false;
-			if (player.hujia > 0) return false;
+			//if (player.hujia > 0) return false;
 			if (event.player == player) return false;
 			if (event.player.hasSkill("hidden_yzs")) return false;
 			if (event.source == player) return false;

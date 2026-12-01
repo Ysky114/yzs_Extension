@@ -2230,6 +2230,7 @@ const skills = {
 				var bool = false;
 				if (win == game.me || win.getFriends().includes(game.me)) bool = true;
 				game.log(win, '●GameOver');
+				game.yzsRecords?.victory([win, ...win.getFriends(null, true)]);
 				game.over(bool);
 			}
 		},

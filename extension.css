@@ -128,3 +128,37 @@
     animation: colorDispersion 2s ease-out forwards !important;
 }
 
+
+/* 历史战绩面板 */
+.yzs-records { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; background:rgba(5,10,20,.78); color:#e9f0fb; font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif; }
+.yzs-records * { box-sizing:border-box; }
+.yzs-record-panel { position:relative; display:flex; flex-direction:column; width:min(1100px,96vw); height:min(800px,92vh); padding:20px; border:1px solid #41536f; border-radius:16px; background:#141e30; box-shadow:0 20px 80px #0008; overflow:hidden; }
+.yzs-record-header,.yzs-record-controls,.yzs-record-tools,.yzs-record-footer { position:relative; display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.yzs-record-header { justify-content:space-between; margin-bottom:16px; }
+.yzs-record-header h2 { margin:0; font-size:23px; letter-spacing:2px; }
+.yzs-records button,.yzs-records select,.yzs-records input { position:relative; border:1px solid #52617b; border-radius:7px; padding:7px 11px; background:#24334b; color:#eff5ff; font:inherit; outline-offset:2px; }
+.yzs-records button { cursor:pointer; white-space:nowrap; }
+.yzs-records button:hover,.yzs-records button.active { background:#385777; }
+.yzs-records button:disabled { opacity:.4; cursor:default; }
+.yzs-record-controls { flex-wrap:wrap; }
+.yzs-record-controls select { max-width:310px; }
+.yzs-record-controls input { flex:1; min-width:230px; }
+.yzs-record-tools { justify-content:flex-end; margin:10px 0; }
+.yzs-record-tools button { padding:4px 10px; font-size:13px; }
+.yzs-record-summary { position:relative; padding:10px 12px; background:#1e3149; border-radius:8px; flex-shrink:0; }
+.yzs-record-hint { position:relative; font-size:12px; color:#aebed6; margin:10px 0; flex-shrink:0; }
+.yzs-record-scroll { position:relative; overflow:auto; flex:1; min-height:0; }
+.yzs-records table { width:100%; min-width:700px; table-layout:auto; border-collapse:collapse; text-align:right; }
+.yzs-records th { position:sticky; top:0; background:#172338; z-index:2; }
+.yzs-records th,.yzs-records td { padding:9px; border-bottom:1px solid #304058; }
+.yzs-records th button { border:0; padding:4px 0; background:transparent; }
+.yzs-records th:first-child { text-align:left; }
+.yzs-records tbody tr:hover { background:#203149; }
+.yzs-record-character { text-align:left; min-width:220px; white-space:nowrap; }
+.yzs-record-character>span { display:inline-block; vertical-align:middle; }
+.yzs-record-character strong,.yzs-record-character small { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; }
+.yzs-record-character small { color:#9db3d1; font-size:12px; }
+.yzs-record-avatar { display:inline-block; position:relative; width:38px; height:46px; border-radius:5px; background:#34455e center/cover; vertical-align:middle; margin-right:10px; }
+.yzs-record-empty { text-align:center; padding:40px!important; color:#acbdd3; }
+.yzs-record-footer { justify-content:center; padding-top:12px; font-size:13px; }
+@media(max-width:650px) { .yzs-record-panel { padding:12px; height:96vh; } .yzs-record-header h2 { font-size:19px; } .yzs-record-controls input { flex-basis:100%; } .yzs-record-summary { font-size:13px; } }

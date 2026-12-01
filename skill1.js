@@ -4691,9 +4691,11 @@ const skills = {
 					return event.card?.storage?.Zoltraak_yzs
 				},
 				async content(event, trigger, player) {
-					if (trigger.addCount !== false) {
+					// respond 不增加用牌计数，不能扣减，否则未初始化的计数会变为 NaN。
+					if (trigger.name === "useCard" && trigger.addCount !== false) {
 						trigger.addCount = false;
-						trigger.player.getStat("card")[trigger.card.name]--;
+						const stat = trigger.player.getStat("card");
+						if (stat[trigger.card.name] > 0) stat[trigger.card.name]--;
 					}
 					await player.draw();
 					for (var i of trigger.cards) {
@@ -8939,6 +8941,7 @@ const skills = {
 				var bool = false;
 				if (win == game.me || win.getFriends().includes(game.me)) bool = true;
 				game.log(win, '●GameOver');
+				game.yzsRecords?.victory([win, ...win.getFriends(null, true)]);
 				game.over(bool);
 			}
 		},

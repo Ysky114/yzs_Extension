@@ -13,9 +13,10 @@ import translates from "./translate.js";
 import dynamicTranslates from "./dynamicTranslate.js";
 import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
+import { installRecords } from "./func/records.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.5.7";
+const EXTENSION_VERSION = "0.99.5.8";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -25,6 +26,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 		arenaReady() { },
 		async precontent() {
 			installMediaGuards(lib, game, ui, _status);
+			installRecords(lib, game, ui, get, _status);
 			let version = "1.11.3"
 			const cur = lib.version.split('.').map(Number);
 			const req = version.split('.').map(Number);
@@ -51,7 +53,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					"Xiangbolin_yzs", "ChenDao_yzs", "Tenshi_yzs", "Sakuya_yzs", "UsamiSumireko_yzs"];
 				//传说 SSS
 				var pj_sss = ["HuangJOJO_yzs", "WZZS_lilixin_yzs", "Zbro_yzs", "OnionMan_yzs", "Noir_yzs", "WangQian_yzs", "Lazy_twins_yzs", "Cayuu_yzs",
-					"LilyCommie_yzs", "LawfulXu_yzs", "toothFairy_yzs", "Halo_yzs", "LightCB_yzs", "FushiguroToji_yzs", "AomanSzy_yzs", "Yan_yzs", "KinMiho_yzs",
+					"LilyCommie_yzs", "LawfulXu_yzs", "toothFairy_yzs", "Halo_yzs", "LightCB_yzs",  "AomanSzy_yzs", "Yan_yzs", "KinMiho_yzs",
 					"FengCthulhu_yzs",
 				];
 				//史诗 SS
@@ -59,7 +61,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					"Jovanlin_yzs", "lianhua_yzs", "yagamiLight_yzs", "Floris_yzs", "yzs_Kenjaku", "yzs_GetoSuguru",
 					"Seele_Vollerei_yzs", "TimeThief_yzs", "QiGongMaster_yzs", "yinBochen_yzs", "Ren_yzs", "BaiLu_yzs", "HaiWeier_yzs", "Rafau_yzs",
 					"GunTwins_yzs", "Cana_yzs", "AngryFeng_yzs", "Zhonghuang_yzs", "AdmiredWitch_yzs", "yzs_Youmu", "cunhe_yzs", "Patriot_yzs",
-					"DimensionWitch_yzs", "LegolaShuang_yzs", "LiTong_yzs", "VanXiongYong_yzs", "Tanya_yzs", "SCP096_yzs",
+					"DimensionWitch_yzs", "LegolaShuang_yzs", "LiTong_yzs", "VanXiongYong_yzs", "Tanya_yzs", "SCP096_yzs", "FushiguroToji_yzs",
 					"Guanjun_yzs", "SukunaShinmyoumaru_yzs", "Akyuu_yzs", "Youmu_yzs", "Byakuren_yzs", "Reimu_yzs", "hunziKing_yzs",
 					"Mokou_yzs", "Reisen_yzs", "Getian_yzs", "KaalaBaauna_yzs", "YouBeier_yzs", "Fern_yzs", "Linie_yzs", "Innocent_xiangzi_yzs",
 					 "Reg_yzs", "Irumyuui_yzs", "yzs_JoGo", "SCP079_yzs", "DaZuo_yzs", "RatTiger_yzs", "yzs_DanHeng", "Frisk_yzs",
@@ -671,6 +673,12 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 		},
 		help: {},
 		config: {
+			yzs_records: {
+				name: "查看战绩",
+				intro: "查看单机、联机总计及各模式的武将胜率；支持武将名、拼音和完整扩展名搜索。",
+				clear: true,
+				onclick() { game.yzsRecords?.open(); },
+			},
 			yzs_ban_rarity: {
 				name: "一键禁用",
 				intro: "生成选将候选时，禁用所选品质及以上的《一中杀》武将。",

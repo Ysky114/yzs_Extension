@@ -3126,8 +3126,27 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 				async content(event, trigger, player) {
 					const target = event.target;
 					if (player == target) {
-						player.addTempSkill("yzs_cang_buff");
-						player.addMark("yzs_cang_buff", 1, false);
+						// 参照【酒】，在卡牌结算的广播中直接创建各客户端的头像遮罩。
+						game.broadcastAll(target => {
+							target.addSkill("yzs_cang_buff");
+							for (const name of ["avatar", "avatar2"]) {
+								const avatar = target.node[name];
+								if (!avatar) continue;
+								const key = "yzs_cang_" + name;
+								let overlay = target.node[key];
+								if (overlay?.parentNode !== avatar) {
+									overlay?.remove();
+									overlay = ui.create.div(".playerjiu.yzs-cang-overlay", avatar);
+									target.node[key] = overlay;
+								}
+								Object.assign(overlay.style, {
+									background: "rgba(0, 140, 255, 0.3)",
+									borderRadius: "inherit",
+									pointerEvents: "none",
+								});
+							}
+						}, target);
+						target.addMark("yzs_cang_buff", 1, false);
 					} else {
 						const num = get.number(event.card, player);
 						game.trySkillAudio("bagua_skill")
@@ -4469,7 +4488,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 				},
 				prompt2(event, player) {
 				//	const num = Math.pow(2 ,player.countMark("yzs_wuxiaxian_wuxian_skill_mark"))
-					return `${get.poptip("yzs_PPSkill")}：若当前未处于其他角色的领域内，你受到伤害时，可消耗2点${get.poptip("yzs_PP")}，无效之。`
+					return `${get.poptip("yzs_PPSkill")}：你即将受到${event.num}点伤害，可消耗2点${get.poptip("yzs_PP")}，无效之。`
 				},
 				filter(event, player) {
 					if (event.source?.hasSkill("wuxiaxianshushi_yzs_ban")) return false;
@@ -4503,39 +4522,15 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 			//苍
 			yzs_cang_buff: {
 				charlotte: true,
-				init(player) {
-					lib.skill.yzs_cang_buff.updateEffect(player, true);
-				},
+				temp: true,
+				group: "yzs_cang_buff2",
 				onremove(player) {
-					// 保留原 onremove: true 清除蓄积增伤的行为。
+					// 与【酒】相同，只清理本客户端的节点，不在移除钩子中再次广播。
+					for (const key of ["yzs_cang_avatar", "yzs_cang_avatar2"]) {
+						player.node[key]?.remove();
+						delete player.node[key];
+					}
 					delete player.storage.yzs_cang_buff;
-					lib.skill.yzs_cang_buff.updateEffect(player, false);
-				},
-				updateEffect(player, enabled) {
-					game.broadcastAll((target, enabled) => {
-						if (!target.node) return;
-						for (const name of ["avatar", "avatar2"]) {
-							// 使用独立节点，避免覆盖或误删【酒】的红色遮罩。
-							const key = "yzs_cang_" + name;
-							const avatar = target.node[name];
-							let overlay = target.node[key];
-							if (!enabled || !avatar) {
-								overlay?.remove();
-								delete target.node[key];
-								continue;
-							}
-							if (overlay?.parentNode !== avatar) {
-								overlay?.remove();
-								overlay = ui.create.div(".playerjiu.yzs-cang-overlay", avatar);
-								target.node[key] = overlay;
-							}
-							Object.assign(overlay.style, {
-								background: "rgba(0, 140, 255, 0.3)",
-								borderRadius: "inherit",
-								pointerEvents: "none",
-							});
-						}
-					}, player, enabled);
 				},
 				forced: true,
 				popup:false,
@@ -4549,7 +4544,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 				async content(event, trigger, player) {
 					if (!trigger.baseDamage) trigger.baseDamage = 1;
 					trigger.baseDamage += player.countMark("yzs_cang_buff");
-					player.removeSkill("yzs_cang_buff");
+					game.broadcastAll(player => player.removeSkill("yzs_cang_buff"), player);
 				},
 				mod: {
 					targetInRange(card) {
@@ -4557,6 +4552,24 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 							return true;
 						}
 					},
+				},
+			},
+			yzs_cang_buff2: {
+				charlotte: true,
+				forced: true,
+				popup: false,
+				firstDo: true,
+				priority: 2,
+				trigger: {
+					player: "useCardAfter",
+					global: ["phaseAfter", "phaseBeforeStart"],
+				},
+				filter(event) {
+					return event.name !== "useCard" || event.card?.name === "sha";
+				},
+				async content(event, trigger, player) {
+					// 对应 jiu2：出杀后或回合到期时，在所有客户端执行本地移除。
+					game.broadcastAll(player => player.removeSkill("yzs_cang_buff"), player);
 				},
 			},
 			//赫
