@@ -13,7 +13,6 @@ import translates from "./translate.js";
 import dynamicTranslates from "./dynamicTranslate.js";
 import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
-import { installRecords } from "./func/records.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
 const EXTENSION_VERSION = "0.99.5.8";
@@ -26,7 +25,13 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 		arenaReady() { },
 		async precontent() {
 			installMediaGuards(lib, game, ui, _status);
-			installRecords(lib, game, ui, get, _status);
+			// 战绩是附加功能；旧版在线更新中断、漏下其依赖时，仍允许进入游戏补全更新。
+			try {
+				const { installRecords } = await import("./func/records.js");
+				installRecords(lib, game, ui, get, _status);
+			} catch (error) {
+				console.error("《一中杀》历史战绩模块加载失败，请检查更新以补齐文件", error);
+			}
 			let version = "1.11.3"
 			const cur = lib.version.split('.').map(Number);
 			const req = version.split('.').map(Number);
@@ -677,7 +682,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				name: "查看战绩",
 				intro: "查看单机、联机总计及各模式的武将胜率；支持武将名、拼音和完整扩展名搜索。",
 				clear: true,
-				onclick() { game.yzsRecords?.open(); },
+				onclick() {
+					if (game.yzsRecords?.open) game.yzsRecords.open();
+					else alert("历史战绩模块未能加载，请使用《一中杀》的“检查更新”补齐文件后重启游戏。");
+				},
 			},
 			yzs_ban_rarity: {
 				name: "一键禁用",
@@ -705,7 +713,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 			update_method: {
 				name: `<font color="#2196f3">极速更新`,
 				init: false,
-				intro: "开启后，在线更新将跳过音频、视频和图片等大文件，仅更新 .js 和 .css 代码文件，显著加快更新速度。",
+				intro: "开启后，在线更新将跳过音频、视频和图片等大文件，仅更新代码、样式和配置文件，显著加快更新速度。",
 			},
 			auto_update: {
 				name: `<font color="#e91e63">自动检测更新`,
