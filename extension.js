@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.6.0";
+const EXTENSION_VERSION = "0.99.6.1";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -74,7 +74,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				];
 				//精品 S
 				var pj_s = [
-					"shenfu_Limu_yzs", "Chino_yzs", "ChengGuixiang_yzs", "BoFengShuiKun_yzs", "YanLaFeng_yzs", "yzs_Mazhikang",
+					"shenfu_Limu_yzs", "Chino_yzs", "ChengGuixiang_yzs", "BoFengShuiKun_yzs", "YanLaFeng_yzs", "yzs_Mazhikang", "yzs_Regulus",
 					"JiLiangJiTao_yzs", "Reze_yzs", "Alastor_yzs", "LoverW_yzs", "DomenicoPucci_yzs", "Arlecchino_yzs", "Stark_yzs",
 					"WhiteSnake_EnricoPucci_yzs", "wuyingYFY_yzs", "Unbelieve_xiangzi_yzs", "ChainsawCock_yzs", "Riko_yzs", "Yan_yzs",
 					"tangjiheChao_yzs", "DreamWitch_yzs", "jianSheng_yzs", "RenEmperor_yzs", "BDCheTianke_yzs", "VanXiongFeng_yzs",
@@ -681,7 +681,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 						"yzs_ThreeBirds",
 						"yzs_JoGo",
 						"yzs_Remilia_Scarlet",
-						"Yan_yzs"
+						"Yan_yzs",
+						"Fern_yzs"
 					]
 				},
 			];

@@ -2147,9 +2147,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_zunzhi_info: `锁定技：你发动${get.poptip("yzs_chuanling")}时，弃置所有手牌。`,
 
 	yzs_LionHeart: `狮子心`,
-	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张手牌，若为红桃，令之+/-1，然后你摸2张牌；否则本技能本回合失效。`,
+	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张手牌，若为红桃，令之+/-1，然后你摸1张牌；否则本技能本回合失效。`,
 	yzs_LittleKing: `小国王`,
-	yzs_LittleKing_info:`每轮开始时，你可令1名角色摸2张牌，本轮内其手牌对你可见。`,
+	yzs_LittleKing_info:`每轮开始时，你可令1名角色摸3张牌，本轮内其手牌对你可见。`,
 };
 
 export default translates;

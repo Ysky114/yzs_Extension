@@ -1,5 +1,6 @@
 import { openRecordView } from "./recordView.js";
 import { parseGefuRecords, mergeLegacySnapshots, legacyCategories } from "./recordLegacy.js";
+import { save as persistConfig } from "../../../noname/util/config.js";
 
 const KEY = "extension_一中杀_records_v1";
 const SESSION_KEY = "extension_一中杀_record_session";
@@ -128,7 +129,16 @@ export function installRecords(lib, game, ui, get, _status) {
 	db.characters ||= {};
 	db.legacy ||= {};
 	let session = null, explicitWinners = null, index = null, importInfo = null;
-	const save = () => game.saveConfig(KEY, db);
+	let onlineSessionId = null, pendingOnlineResult = null;
+	let pendingSave = Promise.resolve();
+	function saveConfig(key, value) {
+		// 联机回调可能来自沙盒；只把本地域的纯数据交给 IndexedDB。
+		const snapshot = JSON.parse(JSON.stringify(value));
+		lib.config[key] = snapshot;
+		pendingSave = pendingSave.then(() => persistConfig(key, "config", snapshot)).catch(reportError);
+		return pendingSave;
+	}
+	const save = () => saveConfig(KEY, db);
 	// additionaldead 在部分对决模式中含有纯战报对象，不能把它当成另一名参战玩家。
 	const roster = () => [...new Set([...(game.players || []), ...(game.dead || []), ...(game.additionaldead || [])])]
 		.filter(player => player && typeof player.isAlive === "function");
@@ -138,15 +148,22 @@ export function installRecords(lib, game, ui, get, _status) {
 	const reportError = error => console.error("[一中杀战绩]", error);
 	const guard = fn => (...args) => { try { return fn(...args); } catch (error) { reportError(error); } };
 
-	function receiveStart(data) {
-		if (!enabled() || !data?.id) return;
+	function receiveStart(data, assignedMine) {
+		if (!enabled() || !data?.id || !Array.isArray(data.seats)) return;
+		data = JSON.parse(JSON.stringify(data));
 		const previous = lib.config[SESSION_KEY];
 		const owner = recordOwner(game.me);
-		const mine = data.seats.find(row => row.playerid === owner?.playerid)?.id;
+		const mine = previous?.id === data.id && previous.mine || assignedMine || data.seats.find(row => row.playerid === owner?.playerid)?.id;
 		// 同一局重连保留开局归属，不能把切换后的召唤物当成新操作者。
-		if (previous?.id === data.id && previous.mine) return;
-		if (mine) game.saveConfig(SESSION_KEY, { id: data.id, mine });
+		if (!data.seats.some(row => row.id === mine)) return;
+		onlineSessionId = data.id;
+		if (!_status.over) pendingOnlineResult = null;
+		saveConfig(SESSION_KEY, { ...modeInfo(), ...data, mine });
+		if (game.online && _status.over && pendingOnlineResult) finishOnline(pendingOnlineResult.result);
 	}
+
+	const startPacket = () => ({ id: session.id, time: session.time, online: session.online, mode: session.mode, submode: session.submode,
+		seats: session.rows.map(row => ({ id: row.id, playerid: row.playerid, heroes: row.heroes.slice() })) });
 
 	function start() {
 		if (session?.finished && !_status.over) { session = null; explicitWinners = null; }
@@ -154,7 +171,7 @@ export function installRecords(lib, game, ui, get, _status) {
 		const id = `yzs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 		session = { id, ...modeInfo(), rows: [], seen: new Set(), time: Date.now() };
 		capture();
-		const data = { id, seats: session.rows.map(row => ({ id: row.id, playerid: row.playerid })) };
+		const data = startPacket();
 		game.broadcastAll(data => game.yzsRecords?.receiveStart(data), data);
 	}
 
@@ -177,6 +194,7 @@ export function installRecords(lib, game, ui, get, _status) {
 		const row = identity(event.player);
 		if (row && replacement?.name) {
 			row.heroes = [...new Set([...row.heroes, event.player.name1 || event.player.name, event.player.name2].filter(Boolean))];
+			game.broadcastAll(data => game.yzsRecords?.receiveStart(data), startPacket());
 		}
 	}
 
@@ -219,12 +237,17 @@ export function installRecords(lib, game, ui, get, _status) {
 	}
 
 	function receive(packet) {
-		if (!enabled() || !validMatch(packet) || Object.hasOwn(db.matches, packet.id)) return false;
+		if (!enabled() || !validMatch(packet)) return false;
+		packet = JSON.parse(JSON.stringify(packet));
+		const previous = db.matches[packet.id];
+		// 客机先记自己的明确胜负；房主完整结果到达后替换同一局，不重复累计。
+		if (previous && (!previous.provisional || packet.provisional)) return false;
 		const local = lib.config[SESSION_KEY];
 		const mine = local?.id === packet.id ? local.mine : packet.players.find(row => row.playerid === recordOwner(game.me)?.playerid)?.id;
 		if (!mine) return false; // 中途观战及未参战客户端不写入战绩。
 		const match = { id: packet.id, time: packet.time, online: packet.online, mode: packet.mode, submode: packet.submode,
 			mine: [mine], players: packet.players.map(row => ({ id: row.id, heroes: row.heroes.slice(), result: row.result })) };
+		if (packet.provisional) match.provisional = true;
 		Object.defineProperty(db.matches, packet.id, { value: match, writable: true, enumerable: true, configurable: true });
 		index = buildCharacterIndex(lib, get, db.characters);
 		for (const row of match.players) for (const name of row.heroes) {
@@ -232,6 +255,18 @@ export function installRecords(lib, game, ui, get, _status) {
 		}
 		save();
 		return true;
+	}
+
+	function finishOnline(result) {
+		if (!game.online || !enabled()) return;
+		pendingOnlineResult = { result };
+		const local = lib.config[SESSION_KEY];
+		// 没收到本局开局包时等待 hello 补发，不能把本次胜负写进上局保存的席位。
+		if (!local?.mine || local.id !== onlineSessionId || !Array.isArray(local.seats)) return;
+		// 只采用房主结算消息给本人的结果，不能根据客机不完整的场面猜测他人胜负。
+		receive({ id: local.id, time: local.time, online: true, mode: local.mode, submode: local.submode,
+			provisional: true, players: local.seats.map(row => ({ ...row,
+				result: row.id === local.mine ? (result === true ? "win" : result === false ? "loss" : "draw") : "unknown" })) });
 	}
 
 	function finish(result) {
@@ -246,7 +281,8 @@ export function installRecords(lib, game, ui, get, _status) {
 	}
 
 	const api = game.yzsRecords = {
-		start: guard(start), capture: guard(capture), enter: guard(enter), finish: guard(finish), receive: guard(receive), receiveStart: guard(receiveStart),
+		start: guard(start), capture: guard(capture), enter: guard(enter), finish: guard(finish), finishOnline: guard(finishOnline), receive: guard(receive), receiveStart: guard(receiveStart),
+		flush: () => pendingSave,
 		victory(players) { explicitWinners = new Set(players.map(recordOwner)); },
 		getData: () => db,
 		getImportInfo: () => importInfo,
@@ -302,11 +338,37 @@ export function installRecords(lib, game, ui, get, _status) {
 	lib.message.server.yzs_record_hello = function () {
 		if (!session || lib.node?.observing?.includes(this)) return;
 		const player = lib.playerOL[this.id], row = identity(player);
-		if (row) this.send(function (id, mine) {
-			if (!game.observe) game.saveConfig("extension_一中杀_record_session", { id, mine });
-		}, session.id, row.id);
+		if (row) this.send((data, mine) => game.yzsRecords?.receiveStart(data, mine), startPacket(), row.id);
 		if (row && session.packet) this.send(packet => game.yzsRecords?.receive(packet), session.packet);
 	};
+	// 原生客机 game.over 提前返回，不执行 onover；远端函数还会直接执行，不能靠替换 game.over 捕获。
+	const originalExec = lib.message.client.exec;
+	lib.message.client.exec = function (func, ...args) {
+		const wasOver = !!_status.over;
+		try {
+			return originalExec.call(this, func, ...args);
+		} finally {
+			if (game.online && !wasOver && _status.over && enabled()) {
+				if (args.length >= 2 && typeof args[0] === "string" && (typeof args[1] === "boolean" || args[1] == null)) {
+					api.finishOnline(args[1]);
+				}
+				// 结算回调比房主 onover 更早到达；主动索取完整结果，断线重连也可补发。
+				try { game.send("yzs_record_hello"); } catch (error) { reportError(error); }
+			}
+		}
+	};
+	// arenaReady 通常早于加入房间；在真正收到入房/重连消息后再索取席位和已结束的战绩。
+	for (const name of ["init", "reinit"]) {
+		const original = lib.message.client[name];
+		if (typeof original !== "function") continue;
+		lib.message.client[name] = function (...args) {
+			const result = original.apply(this, args);
+			if (game.online && enabled()) {
+				try { game.send("yzs_record_hello"); } catch (error) { reportError(error); }
+			}
+			return result;
+		};
+	}
 	lib.arenaReady.push(() => {
 		index = null;
 		ui.create.system("历史战绩", () => api.open());

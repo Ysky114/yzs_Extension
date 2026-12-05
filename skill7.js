@@ -4985,7 +4985,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				if (trigger.source) str += `你即将受到${get.translation(trigger.source)}对你造成的${trigger.num}点伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
 				else str += `你即将受到${trigger.num}点无来源伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
 			}
-			str += `然后你摸2张牌；否则本技能本回合失效。`;
+			str += `然后你摸1张牌；否则本技能本回合失效。`;
 			let ai = () => {};
 			if (evt.triggername == "damageBegin2") {
 				ai = (target) => {
@@ -5028,7 +5028,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				} else {
 					trigger.num--;
 				}
-				await player.draw(2);
+				await player.draw();
 			} else {
 				player.tempBanSkill("yzs_LionHeart")
 			}
@@ -5049,7 +5049,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			global:"roundStart"
 		},
 		async cost(event, trigger, player) {
-			event.result = await player.chooseTarget("小国王", "你可令1名角色摸2张牌，本轮内其手牌对你可见", false)
+			event.result = await player.chooseTarget("小国王", "你可令1名角色摸3张牌，本轮内其手牌对你可见", false)
 				.set("filterTarget", (card, player, target) => {
 					return !target.hasSkill("hidden_yzs");
 				})
@@ -5062,7 +5062,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		async content(event, trigger, player) {
 			const target = event.targets[0];
-			await target.draw(2);
+			await target.draw(3);
 			target.addSkill("yzs_LittleKing_visible", {global:"roundEnd"})
 		},
 		ai: {
