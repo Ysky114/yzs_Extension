@@ -4689,9 +4689,6 @@ const skills = {
 					game.yzs_playBackgroundMusic();
 				}, { once: true });
 			});
-			game.broadcastAll(function () {
-				game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/LiberationTide_yzs.jpg');
-			})
 			game.log(player, '成功完成使命');
 			player.addMark("LiberationTide_yzs", 1, false)
 		}

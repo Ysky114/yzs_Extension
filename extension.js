@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.5.8";
+const EXTENSION_VERSION = "0.99.6.0";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -58,7 +58,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					"Xiangbolin_yzs", "ChenDao_yzs", "Tenshi_yzs", "Sakuya_yzs", "UsamiSumireko_yzs"];
 				//传说 SSS
 				var pj_sss = ["HuangJOJO_yzs", "WZZS_lilixin_yzs", "Zbro_yzs", "OnionMan_yzs", "Noir_yzs", "WangQian_yzs", "Lazy_twins_yzs", "Cayuu_yzs",
-					"LilyCommie_yzs", "LawfulXu_yzs", "toothFairy_yzs", "Halo_yzs", "LightCB_yzs",  "AomanSzy_yzs", "Yan_yzs", "KinMiho_yzs",
+					"LilyCommie_yzs", "LawfulXu_yzs", "toothFairy_yzs", "Halo_yzs", "LightCB_yzs",  "AomanSzy_yzs",  "KinMiho_yzs",
 					"FengCthulhu_yzs",
 				];
 				//史诗 SS
@@ -76,7 +76,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				var pj_s = [
 					"shenfu_Limu_yzs", "Chino_yzs", "ChengGuixiang_yzs", "BoFengShuiKun_yzs", "YanLaFeng_yzs", "yzs_Mazhikang",
 					"JiLiangJiTao_yzs", "Reze_yzs", "Alastor_yzs", "LoverW_yzs", "DomenicoPucci_yzs", "Arlecchino_yzs", "Stark_yzs",
-					"WhiteSnake_EnricoPucci_yzs", "wuyingYFY_yzs", "Unbelieve_xiangzi_yzs", "ChainsawCock_yzs", "Riko_yzs",
+					"WhiteSnake_EnricoPucci_yzs", "wuyingYFY_yzs", "Unbelieve_xiangzi_yzs", "ChainsawCock_yzs", "Riko_yzs", "Yan_yzs",
 					"tangjiheChao_yzs", "DreamWitch_yzs", "jianSheng_yzs", "RenEmperor_yzs", "BDCheTianke_yzs", "VanXiongFeng_yzs",
 					"LeiChenjing_yzs", "yzs_DragonSlayerLLX", "Patchouli_Knowledge_yzs", "Marisa_yzs", "Onozuka_Komachi_yzs", "PhantomEnsemble_yzs",
 					"Yuyuko_yzs", "Okina_yzs", "Mamizou_yzs", "Yugi_yzs", "DoremySweet_yzs", "ReiujiUtsuho_yzs", "KomeijiSatori_yzs", "Flandre_yzs",
@@ -581,6 +581,17 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 			// 音乐背景由 func/media.js 按播放请求管理，不再拦截所有音频元素的 src。
 			// 导入角色
 			game.import('character', function () {
+				const poolCharacters = { ...characters };
+				const bossInPool = lib.config.extension_一中杀_yzs_boss_pool === true;
+				for (const name of ["SixSoulsFlowey_yzs", "MegumiSukuna_yzs", "GojoSatoru_yzs"]) {
+					// 仅调整本次导入的副本；关闭时仍可点将，开启时解除随机选将限制。
+					poolCharacters[name] = { ...characters[name], isAiForbidden: !bossInPool };
+					if (bossInPool && lib.config.mode !== "boss") {
+						// BOSS 标签还会自动加入 forbidai，并被 characterDisabled2 排除。
+						// 普通模式解除该标签，挑战模式保留原始 BOSS 定义。
+						poolCharacters[name].isBoss = false;
+					}
+				}
 				const banRarities = ["rare", "epic", "legend", "prestige"];
 				const characterFilter = {};
 				for (const name of Object.keys(characters)) {
@@ -592,7 +603,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				var YZS = {
 					name: 'SCHyzs',
 					connect: true,
-					character: { ...characters },
+					character: poolCharacters,
 					characterFilter,
 					characterIntro: { ...characterIntros },
 					characterSubstitute: { ...characterSubstitutes },
@@ -654,7 +665,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					type: "players", data: [
 						"yzs_Laetitia",
 						"yzs_GetoSuguru",
-						"yzs_TakabaFumihiko"
+						"yzs_TakabaFumihiko",
+						"yzs_Regulus"
 					]
 				},
 				{
@@ -668,7 +680,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 						"SCP106_yzs",
 						"yzs_ThreeBirds",
 						"yzs_JoGo",
-						"yzs_Remilia_Scarlet"
+						"yzs_Remilia_Scarlet",
+						"Yan_yzs"
 					]
 				},
 			];
@@ -698,6 +711,11 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					legend: "传说及以上",
 					prestige: "仅至臻",
 				},
+			},
+			yzs_boss_pool: {
+				name: "BOSS进将池",
+				intro: "开启后，六魂花、宿傩（伏黑惠）和五条悟可进入随机将池；仍遵循手动禁将及“一键禁用”设置。重启游戏后生效；联机随机将池由房主设置决定。",
+				init: false,
 			},
 			update_source: {
 				name: `<font color="#9c27b0">更新镜像源`,

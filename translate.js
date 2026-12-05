@@ -211,7 +211,8 @@ const translates = {
 	yzs_Laetitia: `蕾蒂希娅`,
 	yzs_GetoSuguru: `夏油杰`,
 	yzs_Remilia_Scarlet: `蕾米莉亚`,
-	yzs_TakabaFumihiko:`高羽史彦`,
+	yzs_TakabaFumihiko: `高羽史彦`,
+	yzs_Regulus:`雷古勒斯`,
 
     // 技能台词
 
@@ -651,7 +652,7 @@ const translates = {
 	Zoltraak_yzs: "弑魔魔法",
 	Zoltraak_yzs_info:`你可将锦囊牌当做无次数距离限制的任意基本牌使用或打出，并摸1张牌。然后若底牌牌名为你首次因此转化，或转化牌不为【杀】，本技能本回合失效`,
 	Defend_yzs: "防御魔法",
-	Defend_yzs_info:`你可将基本牌当做【无懈可击】使用并摸1张牌，然后若底牌为【杀】，本技能本回合失效。`,
+	Defend_yzs_info:`你可将基本牌当做【无懈可击】使用并摸1张牌，然后若底牌为【杀】，本技能本轮失效。`,
 	suyin_yzs: "速吟",
 	suyin_yzs_info: `限定技：场上角色回合结束后，你可执行额外回合。`,
 
@@ -2134,7 +2135,21 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_VampireKiss_info: `出牌阶段，你可消耗1点${get.poptip("yzs_PP")}并与1名手牌数<你的角色交换手牌，然后你可对其造成1点伤害。`,
 
 	yzs_chaorenshushi: `超人术式`,
-	yzs_chaorenshushi_info:`每回合开始时，你随机抽取1张角色牌并正面向上扣置(至多12张)，然后你可移去其中至多2张，和当前回合角色依次获得其中的1个技能，直至本回合结束。`,
+	yzs_chaorenshushi_info: `每回合开始时，你随机抽取1张角色牌并正面向上扣置(至多12张)，然后你可移去其中至多2张，和当前回合角色依次获得其中的1个技能，直至本回合结束。`,
+
+	yzs_chuanling: `传令`, 
+	yzs_chuanling_info: `每回合开始时，若场上无角色持有你给予的${get.poptip("yzs_chuanling_command")}，你摸1张牌，然后将1张手牌正面向上置为任意角色的【令】。`,
+	yzs_chuanling_command: `令`,
+	yzs_chuanling_command_info:`持有者使用与“令”同名的牌时，移去之并摸2张牌。每轮结束时，持有者移去此牌并失去1点体力。`,
+	yzs_CityWill: `都市之意`,
+	yzs_CityWill_info: `${get.poptip("sxrm_qidingSkill")}：每回合结束时，若你无手牌，你可摸4张牌并分配1点伤害，然后你获得${get.poptip("yzs_zunzhi")}`,
+	yzs_zunzhi: `遵指`,
+	yzs_zunzhi_info: `锁定技：你发动${get.poptip("yzs_chuanling")}时，弃置所有手牌。`,
+
+	yzs_LionHeart: `狮子心`,
+	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张手牌，若为红桃，令之+/-1，然后你摸2张牌；否则本技能本回合失效。`,
+	yzs_LittleKing: `小国王`,
+	yzs_LittleKing_info:`每轮开始时，你可令1名角色摸2张牌，本轮内其手牌对你可见。`,
 };
 
 export default translates;

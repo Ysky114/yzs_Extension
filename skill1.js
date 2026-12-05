@@ -4879,7 +4879,7 @@ const skills = {
 			return 8 - get.value(card);
 		},
 		prompt: "将1张基本牌当【无懈可击】使用,并摸1张牌",
-		prompt2: "若底牌为【杀】，本技能本回合失效",
+		prompt2: "若底牌为【杀】，本技能本轮失效",
 		check: function (card) { return 8 - get.value(card) },
 		subSkill: {
 			draw: {
@@ -4895,7 +4895,7 @@ const skills = {
 					await player.draw();
 					if (trigger.cards.length > 1) return;
 					if (trigger.cards[0].name == "sha") {
-						player.tempBanSkill("Defend_yzs");
+						player.tempBanSkill("Defend_yzs", {global:"roundEnd"});
 					}
 				},
 				sub: true,

@@ -1934,12 +1934,13 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		async content(event, trigger, player) {
 			if (player.name != "yzs_QianWitch") player.tempBanSkill("yzs_fengmo");
 			let card = event.cards[0];
+			let pos = get.subtype(card).slice(5, 6);
+			const bool = event.target.getEquips("equip" + pos).length
 			await player.useCard(card, event.target, "yzs_fengmo");
 			await player.draw();
 			await event.target.draw();
 			if (get.subtype(card).startsWith("equip")) {
-				let pos = get.subtype(card).slice(5, 6);
-				if (!event.target.getEquips(pos).length) {
+				if (!bool) {
 					if (event.target.yzs_hasCountDown(i => i.name == "yzs_xiebeng")) {
 						let result = await player.chooseTarget(`你可令${get.translation(event.target)}${get.poptip("yzs_xiebeng")}${get.poptip("sing_yzs_count")}+1`)
 							.set("filterTarget", (card, player, target) => {
@@ -3286,7 +3287,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				forced: true,
 				locked: false,
 				trigger: {
-					player:"damageAfter"
+					player: "damageAfter"
 				},
 				filter(event, player) {
 					return event.num > 0;
@@ -4006,7 +4007,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				locked: true,
 				forced: true,
 				filter(event, player) {
-					return (event.name != "phase" || game.phaseNumber == 0) &&game.hasPlayer(cur => get.translation(cur).includes("五条悟"))
+					return (event.name != "phase" || game.phaseNumber == 0) && game.hasPlayer(cur => get.translation(cur).includes("五条悟"))
 				},
 				async content(event, trigger, player) {
 					game.broadcastAll(function (current) {
@@ -4598,7 +4599,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		trigger: { global: "phaseBegin" },
 		forced: true,
 		onremove: true,
-		charlotte:true,
+		charlotte: true,
 		marktext: "将",
 		intro: {
 			mark(dialog, storage, player) {
@@ -4785,6 +4786,290 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				player.syncStorage(skill);
 				game.log(player, "因将池超限移去了", get.cnNumber(overflow.links.length), "张角色牌");
 			}
+		},
+	},
+	//阳·比斯莫克
+	yzs_chuanling: {
+		subSkill: {
+			command: {
+				priority: -9,
+				forced: true,
+				locked: false,
+				charlotte: true,
+				trigger: {
+					player: "useCard",
+					global: "roundEnd"
+				},
+				filter(event, player) {
+					if (!player.countExpansions("yzs_chuanling")) return false;
+					if (event.name == "useCard") {
+						const cards = player.getExpansions("yzs_chuanling");
+						return cards.some(card => card.name == event.card.name)
+					}
+					return true;
+				},
+				async content(event, trigger, player) {
+					let cards = player.getExpansions("yzs_chuanling")
+					player.setStorage("yzs_chuanling", false)
+					if (trigger.name == "useCard") {
+						let cardx = cards.filter(card => card.name == trigger.card.name);
+						await player.loseToDiscardpile(cardx);
+						await player.draw(2);
+					} else {
+						await player.loseToDiscardpile(cards);
+						await player.loseHp(cards.length);
+					}
+				},
+				sub: true,
+				sourceSkill: "yzs_chuanling"
+			},
+		},
+		forced: true,
+		locked: false,
+		priority: -6,
+		marktext: "令",
+		onremove(player, skill) {
+			const cards = player.getExpansions(skill);
+			if (cards.length) {
+				player.loseToDiscardpile(cards);
+			}
+		},
+		intro: {
+			markcount: "expansion",
+			mark(dialog, _, player) {
+				const cards = player.getExpansions("yzs_chuanling");
+				dialog.addAuto(cards);
+			},
+		},
+		trigger: {
+			global: "phaseBegin"
+		},
+		filter(event, player) {
+			if (game.hasPlayer(target => target.getStorage("yzs_chuanling") == player && target.countExpansions("yzs_chuanling"))) return false;
+			return game.hasPlayer(target => !target.hasSkill("hidden_yzs"));
+		},
+		async content(event, trigger, player) {
+			await player.draw();
+			let result = player.countCards("h") > 0 ? await player.chooseCardTarget("h", true)
+				.set("filterTarget", (card, player, target) => {
+					if (target.hasSkill("hidden_yzs")) return false;
+					return true
+				})
+				.set("ai1", card => {
+					return 6 - get.value(card)
+				})
+				.set("ai2", target => {
+					return Math.random();
+				})
+				.set("selectCard", 1)
+				.set("prompt", "传令")
+				.set("prompt2", "将1张手牌正面向上置为任意角色的“令”")
+				.forResult() : {
+				bool: false
+			}
+			if (result?.bool && result.cards?.length && result.targets?.length) {
+				let target = result.targets[0];
+				let cards = result.cards
+				target.addSkill("yzs_chuanling_command");
+				target.setStorage("yzs_chuanling", player);
+				let next = target.addToExpansion(cards, "give", target);
+				next.gaintag.add("yzs_chuanling");
+				await next;
+			}
+		}
+	},
+	yzs_CityWill: {
+		derivation: "yzs_zunzhi",
+		nobracket: true,
+		locked(skill, player) {
+			if (!player?.storage?.yzs_CityWill) {
+				return false;
+			}
+			return true;
+		},
+		qidingSkill(skill, player) {
+			if (!player?.storage?.yzs_CityWill) {
+				return true;
+			}
+			return false;
+		},
+		mark: true,
+		intro: {
+			content: "qidingSkill",
+		},
+		trigger: {
+			global: "phaseEnd"
+		},
+		priority: -10,
+		filter(event, player) {
+			return !player.countCards("h")
+		},
+		async cost(event, trigger, player) {
+			const forced = Boolean(player.storage[event.skill]);
+			event.result = forced ? { bool: true } : await player.chooseBool(`都市之意：你可摸4张牌并分配1点伤害，然后你获得${get.poptip("yzs_zunzhi")}`)
+				.set("ai", () => true)
+				.forResult();
+		},
+		async content(event, trigger, player) {
+			player.awakenQidingSkill(event.name);
+			await player.draw(4);
+			if (game.hasPlayer(target => !target.hasSkill("hidden_yzs"))) {
+				let result = await player.chooseTarget("都市之意", "选择 1 名角色，对其造成1点伤害", true)
+					.set("filterTarget", (card, player, target) => {
+						return !(target.hasSkill("hidden_yzs"));
+					})
+					.set("ai", (target2) => {
+						const player2 = get.event().player;
+						return get.damageEffect(target2, player2, player2);
+					})
+					.forResult()
+				if (result?.bool && result.targets?.length) {
+					await result.targets[0].damage()
+				}
+			}
+			game.broadcastAll(() => {
+				_status.tempMusic = `ext:一中杀/audio/Children of the City.mp3`;
+				game.yzs_playBackgroundMusic();
+
+				game.yzs_setMusicBackground("/extension/一中杀/image/background/LiberationTide_yzs.jpg");
+
+				game.yzs_onBackgroundMusicEnd(() => {
+					delete _status.tempMusic;
+					game.yzs_playBackgroundMusic();
+
+				}, { once: true });
+			});
+			game.log(player, "扭曲化了");
+			game.broadcastAll(
+				(player, name) => {
+					if (player.node.avatar) game.yzs_setBackgroundImage(player.node.avatar, "extension/一中杀/image/Yan_yzs2.png");
+					if (player.name == "dc_noname" || player.name1 == "dc_noname") {
+						player.node.name.innerHTML = name;
+					}
+					if (player.name2 == "dc_noname") {
+						player.node.name2.innerHTML = name;
+					}
+				},
+				player,
+				"扭曲阳"
+			);
+			player.addSkill("yzs_zunzhi")
+		}
+	},
+	yzs_zunzhi: {
+		priority: 4,
+		trigger: {
+			player: "yzs_chuanlingBegin"
+		},
+		forced: true,
+		async content(event, trigger, player) {
+			await player.discard(player.getCards("h"));
+		}
+	},
+	//雷古勒斯
+	yzs_LionHeart: {
+		audio: "ext:一中杀/audio/skill:7",
+		nobracket: true,
+		priority: -8,
+		trigger: {
+			player: "damageBegin4",
+			source:"damageBegin2",
+		},
+		async cost(event, trigger, player) {
+			const evt = event.getParent();
+		//	game.log(evt.triggername)
+			let str = ``;
+			if (evt.triggername == "damageBegin2") {
+				str += `你即将对${get.translation(trigger.player)}造成${trigger.num}点伤害，你可弃置任意角色1张手牌，若为红桃，令之+1，`
+			} else {
+				if (trigger.source) str += `你即将受到${get.translation(trigger.source)}对你造成的${trigger.num}点伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
+				else str += `你即将受到${trigger.num}点无来源伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
+			}
+			str += `然后你摸2张牌；否则本技能本回合失效。`;
+			let ai = () => {};
+			if (evt.triggername == "damageBegin2") {
+				ai = (target) => {
+					const player = get.event().player;
+					const targetx = get.event().targetx;
+					const sourcex = get.event().sourcex;
+					if (get.attitude(player, targetx, player) > 0) return 0;
+					if (target == player && player.countCards("h", card => get.suit(card, player) == "heart")) return 3;
+					else if (target.hasSkill("yzs_LittleKing_visible") && target.countCards("h", card => get.suit(card, target) == "heart")) return 4 - get.attitude(player, targetx, player);
+					return -get.attitude(player, targetx, player)
+				}
+			} else {
+				ai = (target) => {
+					const player = get.event().player;
+					if (target == player && player.countCards("h", card => get.suit(card, player) == "heart")) return 3;
+					else if (target.hasSkill("yzs_LittleKing_visible") && target.countCards("h", card => get.suit(card, target) == "heart")) return 4 - get.attitude(player, targetx, player);
+					return -get.attitude(player, targetx, player)
+				}
+			}
+			event.result = await player.chooseTarget("狮子心", str, false)
+				.set("filterTarget", (card, player, target) => {
+					return !target.hasSkill("hidden_yzs") && target.countDiscardableCards("h", player);
+				})
+				.set("ai", ai)
+				.set("targetx", trigger.player)
+				.set("sourcex", trigger.source)
+				.forResult();
+			event.result.cost_data = evt.triggername;
+		},
+		async content(event, trigger, player) {
+			const target = event.targets[0];
+			let result = await player.discardPlayerCard(target, "h", 1, true).forResult();
+			game.log(result.bool)
+			for (let card of result.cards) {
+				game.log(card,get.suit(card,target))
+			}
+			if (result?.bool && result.cards?.some?.(card => get.suit(card, target) == "heart")) {
+				if (event.cost_data == "damageBegin2") {
+					trigger.num++;
+				} else {
+					trigger.num--;
+				}
+				await player.draw(2);
+			} else {
+				player.tempBanSkill("yzs_LionHeart")
+			}
+		},
+	},
+	yzs_LittleKing: {
+		subSkill: {
+			visible: {
+				charlotte: true,
+				sub: true,
+				sourceSkill:"yzs_LittleKing"
+			}
+		},
+		nobracket: true,
+		audio: "ext:一中杀/audio/skill:1",
+		priority: -2,
+		trigger: {
+			global:"roundStart"
+		},
+		async cost(event, trigger, player) {
+			event.result = await player.chooseTarget("小国王", "你可令1名角色摸2张牌，本轮内其手牌对你可见", false)
+				.set("filterTarget", (card, player, target) => {
+					return !target.hasSkill("hidden_yzs");
+				})
+				.set("ai", (target) => {
+					const player = get.event().player;
+					if (get.attitude(player, target) > 0) return 4;
+					else return target.countCards("h");
+				})
+				.forResult()
+		},
+		async content(event, trigger, player) {
+			const target = event.targets[0];
+			await target.draw(2);
+			target.addSkill("yzs_LittleKing_visible", {global:"roundEnd"})
+		},
+		ai: {
+			viewHandcard: true,
+			skillTagFilter(player, tag, target) {
+				if (tag == "viewHandcard" && (!player.isIn() || target == player || !target.hasSkill("yzs_LittleKing_visible"))) return false;
+			},
 		},
 	}
 }

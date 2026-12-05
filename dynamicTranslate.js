@@ -414,7 +414,7 @@ const dynamicTranslates = {
 		else str += `⑥失去全部通常技和体力 `
 		if (player.countMark("MadeInAbyss_yzs") == 6) str += `<font color="#ffeac2">⑦死亡</font> `
 		else str += `⑦死亡 `
-		str += `<br>然后若之点数为A，转轮至下一项。你摸牌数为当前项序号`
+	//	str += `<br>然后若之点数为A，转轮至下一项。你摸牌数为当前项序号`
 		str += `<small>(${player.countMark("MadeInAbyss_yzs") + 1})</small>`
 		str+=`。<br>转轮至②/⑤时，你获得${get.poptip("BlazeLeap_yzs")}/${get.poptip("YourWorth_yzs")}。<br>
     出牌阶段若当前项为⑦，你可失去本技能，然后令所有死亡角色重新加入游戏（无初始手牌）。`
@@ -569,12 +569,10 @@ const dynamicTranslates = {
 		if (!player.hasSkill("ErWangLock_yzs_effect")) return `锁定技：游戏开始时你令你和至多2名其他角色进入“里”${get.poptip("ErWangCiYuan_yzs")}，其余角色进入“外”次元状态。<br>
 	场上角色对所处次元状态与其不同的角色造成伤害时，无效之<span class="bluetext">，然后本次受伤角色翻转其次元状态</span>。<br>
     <span class="bluetext">你对同次元状态其他角色造成伤害时翻转其次元状态。你受到伤害时翻转次元状态；<br></span>
-    出牌阶段，你可弃2张红色牌以视为使用任意仅指定你为目标的非延时锦囊牌。<br>
-	回合内你翻转次元状态时可弃全部手牌。回合内你失去最后的手牌时摸3张牌。`
+    出牌阶段限2次：你可弃置所有手牌并翻转次元状态<br>。回合内你失去最后的手牌时摸3张牌。`
 		return `锁定技：游戏开始时你令你和至多2名其他角色进入“里”${get.poptip("ErWangCiYuan_yzs")}，其余角色进入“外”次元状态。<br>
 	场上角色对所处次元状态与其不同的角色造成伤害时，无效之。<br>
-    出牌阶段，你可弃2张红色牌以视为使用任意仅指定你为目标的非延时锦囊牌。<br>
-	回合内你翻转次元状态时可弃全部手牌。回合内你失去最后的手牌时摸3张牌。`
+    出牌阶段限2次：你可弃置所有手牌并翻转次元状态<br>。回合内你失去最后的手牌时摸3张牌。`
 	},
 	ErWangPlay_yzs(player) {
 		if (!player.hasSkill("ErWangLock_yzs_effect")) return `锁定技：你处于“外”次元时：你造成伤害-1、你可将2张黑色牌当做【决斗】使用。<br>
