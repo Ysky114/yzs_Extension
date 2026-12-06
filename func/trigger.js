@@ -2179,6 +2179,48 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 		}
 	};
 
+	// 一中杀专用敌友接口；原生接口和其他扩展的角色方法保持不变。
+	game.yzs_getSummonOwner = function (player) {
+		const visited = new Set([player]);
+		let current = player;
+		while (get.itemtype(current?._source) === "player") {
+			current = current._source;
+			if (visited.has(current)) return player;
+			visited.add(current);
+		}
+		return current;
+	};
+	lib.element.player.yzs_getFriends = function (func, includeDie) {
+		if (this._yzsNeutral) return [];
+		const owner = game.yzs_getSummonOwner(this);
+		const relatives = game[includeDie ? "filterPlayer2" : "filterPlayer"](target =>
+			game.yzs_getSummonOwner(target) === owner);
+		return [...this.getFriends(func, includeDie), ...relatives]
+			.filter(target => !target._yzsNeutral && (target !== this || func === true) &&
+				(typeof func !== "function" || func(target)))
+			.unique().sortBySeat(this);
+	};
+	lib.element.player.yzs_isFriendOf = function (target) {
+		if (get.itemtype(target) !== "player" || this._yzsNeutral || target._yzsNeutral) return false;
+		if (game.yzs_getSummonOwner(this) === game.yzs_getSummonOwner(target)) return true;
+		return this.isFriendOf(target);
+	};
+	lib.element.player.yzs_getEnemies = function (func, includeDie) {
+		const owner = game.yzs_getSummonOwner(this);
+		const filter = typeof func === "function" ? func : () => true;
+		if (this._yzsNeutral) {
+			return game[includeDie ? "filterPlayer2" : "filterPlayer"](target =>
+				target !== this && filter(target) &&
+				(target === owner || this.storage.yzs_NeutralAttitude?.get(target) > 0)).sortBySeat(this);
+		}
+		const enemies = owner.getEnemies(null, includeDie);
+		const summons = game[includeDie ? "filterPlayer2" : "filterPlayer"](target =>
+			enemies.includes(game.yzs_getSummonOwner(target)));
+		return [...enemies, ...summons]
+			.filter(target => target !== this && game.yzs_getSummonOwner(target) !== owner && filter(target))
+			.unique().sortBySeat(this);
+	};
+
 	//召唤封装(抄自扩展《五花米线》)
 	lib.element.player.yzs_addPlayerOL = function (target, character, character2, isNext, config = {}) {
 		const next = game.createEvent("addPlayer");
@@ -2457,57 +2499,6 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 					});
 				};
 			}
-			//敌友判定
-			//实际上只是友方，敌方不用写
-			if (typeof lib.element.player.getFriends === "function") {
-				const origin_getFriends = lib.element.player.getFriends;
-				const getFriends = function (func, includeDie) {
-					const player = this;
-					if (player._yzsNeutral) return [];
-					return [...origin_getFriends.apply(this, arguments), ...game[includeDie ? "filterPlayer2" : "filterPlayer"](target => (target["_source"] || target) === (player["_source"] || player))]
-						.filter(i => !i._yzsNeutral && (i !== player || func === true))
-						.unique()
-						.sortBySeat(player);
-				};
-				lib.element.player.getFriends = getFriends;
-				[...game.players, ...game.dead].forEach(i => (i.getFriends = getFriends));
-			}
-			if (typeof lib.element.player.isFriendOf === "function") {
-				const origin_isFriendOf = lib.element.player.isFriendOf;
-				const isFriendOf = function (player) {
-					if (this._yzsNeutral || player._yzsNeutral) return false;
-					if ((this["_source"] || this) === (player["_source"] || player)) {
-						return true;
-					}
-					return origin_isFriendOf.apply(this, arguments);
-				};
-				lib.element.player.isFriendOf = isFriendOf;
-				[...game.players, ...game.dead].forEach(i => (i.isFriendOf = isFriendOf));
-			}
-			if (typeof lib.element.player.getEnemies === "function") {
-				const origin_getEnemies = lib.element.player.getEnemies;
-				const getEnemies = function (func, includeDie) {
-					if (this._yzsNeutral) {
-						return game[includeDie ? "filterPlayer2" : "filterPlayer"](target => target !== this &&
-							(target === this._source || this.storage.yzs_NeutralAttitude?.get(target) > 0));
-					} else if (this["_source"]) {
-						return this["_source"].getEnemies(func, includeDie);
-					} else {
-						const player = this;
-						return [
-							...origin_getEnemies.apply(this, arguments),
-							...game[includeDie ? "filterPlayer2" : "filterPlayer"](target => {
-								return origin_getEnemies.apply(this, arguments).includes(target["_source"] || target);
-							}),
-						]
-							.filter(i => player != (i["_source"] || i))
-							.unique()
-							.sortBySeat(player);
-					}
-				};
-				lib.element.player.getEnemies = getEnemies;
-				[...game.players, ...game.dead].forEach(i => (i.getEnemies = getEnemies));
-			}
 		}, player, newPlayer, source, sourceSkill, identity, noCheckResult, noIdentity, sharedVictory, neutral, dieRemove);
 		if (callback) {
 			await callback(event, newPlayer);
@@ -2529,13 +2520,14 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 	}
 	lib.element.content.yzs_removePlayerOL = async function (event, trigger, player) {
 		const { target, source, animate, callback } = event;
-		await game.removePlayerOL(target, { animate });
+		await game.yzs_removePlayerOL(target, { animate });
 		if (callback) {
 			await callback(event, target);
 		}
 	};
-	game.removePlayerOL = async function (player, config = {}) {
-		if (_status.over || get.itemtype(player) != "player" || player.removed) {
+	// 仅由一中杀调用，不覆盖 game.removePlayerOL，其他扩展保留原生移除流程。
+	game.yzs_removePlayerOL = async function (player, config = {}) {
+		if (_status.over || game.online || get.itemtype(player) != "player" || player.removed) {
 			return;
 		}
 		await game.yzs_restoreSummonControl(player);
@@ -2613,7 +2605,7 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 			player2.previousSeat.nextSeat = player2.nextSeat;
 			game.players.remove(player2);
 			game.dead.remove(player2);
-			if (_status.connectMode) delete lib.playerOL[player2.playerid];
+			// 客机保留旧角色映射：后续座次定位、死亡动画等广播仍可能引用该对象。
 			if (animate == false) {
 				animate = () => new Promise((resolve) => {
 					resolve();
@@ -2720,7 +2712,7 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 		};
 		game.broadcast(removePlayer, player, config, get.copy(lib.configOL));
 		await removePlayer(player, config, get.copy(lib.configOL));
-		// 已移除的同胜负召唤物不再广播身份揭示（其 playerid 已从客机映射删除）。
+		// 同胜负召唤物不重复执行模式死亡奖惩；实际角色映射在客机仍可供后续广播使用。
 		if (player._yzsSharedVictory) game.checkResult?.();
 		else player.dieAfter?.();
 		return player;

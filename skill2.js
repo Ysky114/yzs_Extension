@@ -2188,24 +2188,9 @@ const skills = {
 			if (_status.door_die) return _status.door_die.includes(event.player.playerid);
 			return false;
 		},
-		content: function () {
-			var targetd = trigger.player;
-			game.broadcastAll(function (player, targetd) {
-				game.dead.remove(targetd);
-				game.removePlayerOL(targetd);
-				const playerx = game.players.concat(game.dead);
-				var minx = playerx.length;
-				ui.arena.setNumber(minx);
-				for (var i of playerx) {
-					if (i.getSeatNum() < minx) minx = i.getSeatNum();
-				}
-				playerx.sortBySeat(game.findPlayer2(current => current.getSeatNum() == minx), true);
-				for (var i = 0; i < playerx.length; i++) {
-					playerx[i].setSeatNum(i + 1);
-				}
-			}, player, targetd);
-			game.arrangePlayers();
-			if (_status.currentPhase && _status.currentPhase == player) get.event().getParent("phaseLoop").player = player.getPrevious();
+		async content(event, trigger, player) {
+			// 移除由房主统一发起；专用入口负责控制权、座次及客机同步。
+			await game.yzs_removePlayerOL(trigger.player);
 		},
 	},
 	door_over_yzs: {
@@ -2228,9 +2213,9 @@ const skills = {
 			if (game.players.filter(i => i !== player).every(i => (i["ciyuanzhimen_yzs"] && i["ciyuanzhimen_yzs"] === player))) {
 				var win = game.findPlayer2(current => current["ciyuanzhimen_yzs"])["ciyuanzhimen_yzs"];
 				var bool = false;
-				if (win == game.me || win.getFriends().includes(game.me)) bool = true;
+				if (win == game.me || win.yzs_getFriends().includes(game.me)) bool = true;
 				game.log(win, '●GameOver');
-				game.yzsRecords?.victory([win, ...win.getFriends(null, true)]);
+				game.yzsRecords?.victory([win, ...win.yzs_getFriends(null, true)]);
 				game.over(bool);
 			}
 		},

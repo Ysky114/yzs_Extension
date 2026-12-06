@@ -547,7 +547,7 @@ const skills = {
 							return 0;
 						}
 					}
-					if (!player.getFriends().length) {
+					if (!player.yzs_getFriends().length) {
 						return 2;
 					}
 					let tri = _status.event.getTrigger(),
@@ -570,7 +570,7 @@ const skills = {
 					if (mode === "identity") {
 						if (tri && tri.name === "dying") {
 							if (target.identity === "fan") {
-								if ((!tri.source && player !== target) || (tri.source && tri.source !== target && player.getFriends().includes(tri.source.identity))) {
+								if ((!tri.source && player !== target) || (tri.source && tri.source !== target && player.yzs_getFriends().includes(tri.source.identity))) {
 									if (num > dis || (player === target && player.countCards("hs", { type: "basic" }) > 1.6 * dis)) {
 										return 2;
 									}

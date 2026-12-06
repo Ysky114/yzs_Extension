@@ -3441,9 +3441,33 @@ const skills = {
 				intro: {
 					content: "游戏结算时视为已死亡",
 				},
+				init() {
+					game.addGlobalSkill("yuduo_yzs_result");
+				},
 				sub: true,
 				sourceSkill: "yuduo_yzs",
 				priority: 5,
+			},
+			result: {
+				charlotte: true,
+				forced: true,
+				popup: false,
+				forceDie: true,
+				forceOut: true,
+				trigger: { global: "dieBefore" },
+				filter(event) {
+					return !event._yuduoResultHandler && typeof event.pushHandler === "function" &&
+						game.players.concat(game.dead).some(current => current.hasSkill("yuduo_yzs_saved"));
+				},
+				async content(event, trigger) {
+					trigger._yuduoResultHandler = true;
+					// 等实际死亡步骤完成后、原生 dieAfter 判胜之前检查；取消死亡不会进入此处。
+					trigger.pushHandler("onDie", (evt, option) => {
+						if (option.state !== "end" || evt._yuduoResultChecked || evt.reserveOut || !evt.player.isDead()) return;
+						evt._yuduoResultChecked = true;
+						lib.skill.yuduo_yzs_save.checkResult();
+					});
+				},
 			},
 			save: {
 				logTarget: "player",
@@ -3463,39 +3487,80 @@ const skills = {
 					if (event.source != player) return false;
 					return event.overflow > 0;
 				},
+				checkResult() {
+					const mode = get.mode();
+					if (_status.over || game.online || !["identity", "doudizhu", "single", "versus"].includes(mode)) return;
+					const players = game.players, dead = game.dead;
+					const all = Array.from(new Set(players.concat(dead)));
+					const saved = current => current?.hasSkill("yuduo_yzs_saved");
+					if (!all.some(saved)) return;
+					const ownerOf = current => current?.isNoPlayer_OnionCells_yzs
+						? current.storage?.OnionCells_yzs_source || current._source || current : current;
+					const alive = [];
+					for (const current of players) {
+						if (saved(current) || current._yzsNeutral) continue;
+						if (current._yzsSharedVictory && (!players.includes(current._source) || saved(current._source)) &&
+							(mode === "versus" || mode === "single" || current._yzsRemoveWithOwner ||
+								mode === "doudizhu" && current._source === game.zhu)) continue;
+						const owner = current._yzsSharedVictory && (mode === "doudizhu" ||
+							mode === "identity" && current.identity === "nei") ? current._source : ownerOf(current);
+						if (!owner || saved(owner) || owner === current && current._noCheckResult) continue;
+						if (!alive.includes(owner)) alive.push(owner);
+					}
+					// 单挑原生 checkResult 没有“是否结束”的检查，须先确认只剩一个逻辑玩家。
+					if (mode === "single" && new Set(alive.map(current => current._yzsSharedVictory ? current._source : ownerOf(current))).size > 1) return;
+					if (mode === "single" && _status.mode === "normal" && all.some(current =>
+						!current._source && !alive.includes(current) && _status.characterChoice?.[current.identity]?.length > 3)) return;
+					let versusWinner;
+					if (mode === "versus") {
+						const submode = _status.mode;
+						if (["4v4", "four", "guandu", "three"].includes(submode)) {
+							const leaders = all.filter(current => current.identity === "zhu" && !current._source);
+							const remaining = leaders.filter(current => alive.includes(current));
+							if (leaders.length < 2 || remaining.length !== 1) return;
+							versusWinner = remaining[0].side;
+						} else if (["2v2", "two"].includes(submode)) {
+							if (!alive.length || new Set(alive.map(current => current.side)).size !== 1) return;
+							if (_status.replacetwo && all.some(current => current.side !== alive[0].side && current.replacetwo)) return;
+							versusWinner = alive[0].side;
+						} else if (_status.connectMode && ["1v1", "3v3"].includes(submode)) {
+							if (!alive.length || new Set(alive.map(current => current.side)).size !== 1) return;
+							const me = game.me._trueMe || game.me;
+							const mine = me._yzsSharedVictory || me._yzsNeutral ? me._source : ownerOf(me);
+							const reserves = alive[0].side === mine.side ? _status.enemy : _status.friend;
+							if (reserves?.length) return;
+							versusWinner = alive[0].side;
+						} else {
+							// 带候补武将的其他对决规则仍交给模式自身处理，不触发实际换将流程。
+							return;
+						}
+					} else if (typeof game.checkResult !== "function") return;
+					const states = all.map(current => [current, current.classList.contains("dead")]);
+					try {
+						// 判定期间保留每个真实玩家，保证 game.over 仍能向所有客机发送结果。
+						game.players = alive;
+						game.dead = all.filter(current => !alive.includes(current));
+						for (const [current] of states) current.classList.toggle("dead", !alive.includes(current));
+						if (mode === "identity" && !alive.length) {
+							game.broadcastAll(() => { _status.winner = []; _status.loser = []; });
+							game.showIdentity();
+							game.over("游戏平局");
+						} else if (mode === "versus") {
+							const me = game.me._trueMe || game.me;
+							game.over((me._yzsSharedVictory || me._yzsNeutral ? me._source : ownerOf(me)).side === versusWinner);
+						} else {
+							game.checkResult();
+						}
+					} finally {
+						game.players = players;
+						game.dead = dead;
+						for (const [current, wasDead] of states) current.classList.toggle("dead", wasDead);
+					}
+				},
 				async content(event, trigger, player) {
 					await player.draw(3);
-					trigger.player.addSkill("yuduo_yzs_saved")
-					if (!_status.yuduo_yzs) {
-						if (typeof game.checkResult === 'function') {
-							const origin_checkResult = game.checkResult;
-							const origin_gamePlayers = game.players.slice();
-							const origin_gameDead = game.dead.slice();
-							game.checkResult = function () {
-								game.players = origin_gamePlayers.filter(i => !i.hasSkill('yuduo_yzs_saved'));
-								game.dead = origin_gameDead.concat(origin_gamePlayers.filter(i => i.hasSkill('yuduo_yzs_saved')));
-								origin_checkResult.apply(this, arguments);
-								game.players = origin_gamePlayers;
-								game.dead = origin_gameDead;
-							};
-						}
-						if (typeof game.checkOnlineResult === 'function') {
-							const origin_checkResult = game.checkResult;
-							const origin_gamePlayers = game.players.slice();
-							const origin_gameDead = game.dead.slice();
-							game.checkOnlineResult = function () {
-								game.players = origin_gamePlayers.filter(i => !i.hasSkill('yuduo_yzs_saved'));
-								game.dead = origin_gameDead.concat(origin_gamePlayers.filter(i => i.hasSkill('yuduo_yzs_saved')));
-								origin_checkResult.apply(this, arguments);
-								game.players = origin_gamePlayers;
-								game.dead = origin_gameDead;
-							};
-						}
-						game.broadcastAll(() => {
-							_status.yuduo_yzs = true;
-						})
-					}
-					game.checkResult();
+					trigger.player.addSkill("yuduo_yzs_saved");
+					lib.skill.yuduo_yzs_save.checkResult();
 				}
 			}
 		},

@@ -2849,7 +2849,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 									return 0;
 								}
 							}
-							if (!player.getFriends().length) {
+							if (!player.yzs_getFriends().length) {
 								return 2;
 							}
 							let tri = _status.event.getTrigger(),
@@ -2872,7 +2872,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 							if (mode === "identity") {
 								if (tri && tri.name === "dying") {
 									if (target.identity === "fan") {
-										if ((!tri.source && player !== target) || (tri.source && tri.source !== target && player.getFriends().includes(tri.source.identity))) {
+										if ((!tri.source && player !== target) || (tri.source && tri.source !== target && player.yzs_getFriends().includes(tri.source.identity))) {
 											if (num > dis || (player === target && player.countCards("hs", { type: "basic" }) > 1.6 * dis)) {
 												return 2;
 											}
@@ -2985,6 +2985,9 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 						if (target != summoned) return;
 						await target.recover(3);
 						if (_status.over || target.isDead() || target.removed) return;
+						// 等待旧选择回复并把连接交还本体后，才可保存状态和移除召唤物。
+						await game.yzs_restoreSummonControl(target);
+						if (_status.over || target.isDead() || target.removed) return;
 						const hundunyutiaohe_yzs = {};
 						for (const item of lib.card.moxuluo_yzs.adaptationStorage) {
 							const value = target.storage[item];
@@ -2995,45 +2998,8 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 							owner.setStorage("Makora_yzs", hp);
 							owner.setStorage("Makora_yzs_hundunyutiaohe_yzs", adaptation);
 						}, player, target.hp, hundunyutiaohe_yzs);
-						game.yzs_restoreSummonControl(target);
-						if (_status.roundStart == target) _status.roundStart = target.next;
-						if (lib.playerOL) delete lib.playerOL[target.playerid];
-						game.broadcastAll(player => {
-							if (game.players.includes(player)) {
-								player.previous.next = player.next;
-								player.next.previous = player.previous;
-							}
-							game.players.remove(player);
-							game.dead.remove(player);
-							if (player.seatNum == 1) player.nextSeat.setSeatNum(1);
-							player.nextSeat.previousSeat = player.previousSeat;
-							player.previousSeat.nextSeat = player.nextSeat;
-							player.delete();
-							player.removed = true;
-							setTimeout(() => player.removeAttribute("style"), 500);
-						}, target);
-						game.broadcastAll(() => {
-							ui.arena.setNumber(game.players.concat(game.dead).length);
-							let SeatNumStart = game.players.concat(game.dead).find(current => current.seatNum == 1);
-							let pos = 0,
-								target = game.me.nextSeat;
-							for (let x = 0; x < game.countPlayer2(null, true); x++) {
-								if (target == game.me) break;
-								pos++;
-								target.dataset.position = pos;
-								target = target.nextSeat;
-							}
-							if (SeatNumStart) {
-								let SeatNum = 1,
-									Seat = SeatNumStart;
-								for (let i = 0; i < game.countPlayer2(null, true); i++) {
-									SeatNum++;
-									Seat = Seat.nextSeat;
-									if (Seat == SeatNumStart) break;
-									Seat.setSeatNum(SeatNum);
-								}
-							}
-						});
+						// 回收只退场，不触发死亡；统一清理座次、牌区及自动切换关系。
+						await game.yzs_removePlayerOL(target, { animate: false });
 					} else {
 						let result = await player.yzs_addPlayerOL(target, "Makora_yzs", null, true, { startCards: 4, isControl: true, dieRemove: true, sharedVictory: true }).forResult()
 						if (!result?.target) return;
