@@ -389,16 +389,17 @@ const skills = {
 		},
 		selectTarget: 1,
 		async content(event, trigger, player) {
-			player.yzs_removePP()
+			player.yzs_removePP();
+			let num = Math.floor(player.countMark("yzs_mengxiangfengyin") / 3);
 			const result = await player
-				.chooseNumbers('梦想封印', [{ prompt: '请选择你要造成伤害的次数', min: 1, max: Math.floor(player.countMark("yzs_mengxiangfengyin") / 3) }], true)
+				.chooseNumbers('梦想封印', [{ prompt: '请选择你要造成伤害的次数', min: 1, max: num }], true)
 				.set('processAI', () => {
 					return [get.event().numz];
 				})
 				.set('numz', num)
 				.forResult()
 			if (result?.bool && result.numbers?.length) {
-				let num = result.numbers[0];
+				num = result.numbers[0];
 				player.removeMark("yzs_mengxiangfengyin", 3 * num);
 				while (num--) {
 					await event.target.damage();
@@ -2204,14 +2205,14 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					return a - b;
 				});
 				if (storage.length) {
-					dialog.addText(`已弃置过的点数：`);
+					dialog.addText(`已展示过的点数：`);
 					let str = ``;
 					for (let num of storage) {
 						str += num + ' ';
 					}
 					dialog.addText(str);
 				} else {
-					dialog.addText(`当前未弃置过牌`);
+					dialog.addText(`当前未展示过牌`);
 				}
 			},
 		},
@@ -2223,13 +2224,13 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		async content(event, trigger, player) {
 			let target = player;
-			await target.draw(2);
+			await target.draw();
 			let result =
-				target.countDiscardableCards("h", target) < 1
+				target.countCards("h") < 1
 					? { bool: false }
 					: await target
-						.chooseToDiscard('h', "锤炼", `你需弃1张手牌，并记录此牌点数`)
-						.set("forced", true)
+						.chooseCard('h', "锤炼", `你可展示1张手牌，并记录此牌点数，此点数的牌不计入手牌上限`)
+						.set("forced", false)
 						.set("ai", card => {
 							const player = get.event().player;
 							const target = get.event().target;
@@ -2240,11 +2241,26 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						})
 						.set("target", player)
 						.forResult();
-			if (result?.bool && result.cards?.length) player.markAuto("yzs_chuilian", result.cards[0].number)
+			if (result?.bool && result.cards?.length) {
+				player.markAuto("yzs_chuilian", result.cards[0].number)
+				await player.showCards(result.cards);
+			}
 			if (player.countMark("yzs_chuilian_awake") && player.getStorage("yzs_chuilian").length >= 13) {
 				player.addSkill("yzs_chuilian_jie")
 			}
-		}
+		},
+		mod: {
+			ignoredHandcard(card, player) {
+				if (player.getStorage("yzs_chuilian").includes(get.number(card))) {
+					return true;
+				}
+			},
+			cardDiscardable(card, player, name) {
+				if (player.getStorage("yzs_chuilian").includes(get.number(card))) {
+					return true;
+				}
+			},
+		},
 	},
 	yzs_jintingquan: {
 		group: "yzs_jintingquan_effect",
@@ -2778,6 +2794,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						} else if (player == game.me && !_status.auto && player != target) {
 							game.swapPlayerAuto(target);
 						};
+						target.chat("我说过了吧，会看到很有趣的东西")
 					}
 
 				}

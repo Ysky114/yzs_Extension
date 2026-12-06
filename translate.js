@@ -372,7 +372,7 @@ const translates = {
 	angryXU_yzs: "怒鲛",
 	angryXU_yzs_info: `锁定技：你的【杀】视为${get.poptip("spear_yzs")}。你不可成为【过河拆桥】的目标。你可将黑色手牌当做【过河拆桥】使用。`,
 	sheshen_yzs: "舍身",
-	sheshen_yzs_info: `其他角色受到伤害时，若伤害来源不为你，你可无效之并受到伤害来源造成的等量+1点伤害。<br>你受到过伤害的回合结束时恢复1点体力`,
+	sheshen_yzs_info: `其他角色受到伤害时，若伤害来源不为你，你可无效之并受到伤害来源造成的等量+1点伤害。<br>你受到过至少2点伤害的回合结束时恢复1点体力`,
 	undyinghero_yzs: "不灭英雄",
 	undyinghero_yzs_info: `觉醒技：你受到伤害后获得等量点【决心】，上限为9。你摸牌数+X/2（X为【决心】数，向上取整）。<br>
     你濒死时，若【决心】已达上限，恢复全部体力并获得9点护甲，然后觉醒：你受到非零伤害+1、你的【闪】视为【矛】、你回合开始时扣减1点体力上限。`,
@@ -2071,9 +2071,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	${get.poptip("sing_yzs")}3：你弃置装备区和延时区的所有牌，然后展示任意张不同牌名的即时牌，视为使用之。`,
 
 	yzs_chuilian: `锤炼`,
-	yzs_chuilian_info: `锁定技：你使用或打出基本牌后，摸2张牌并弃1张手牌。`,
+	yzs_chuilian_info: `锁定技：你使用或打出基本牌后，摸1张牌并可展示1张手牌，此后你此点数的手牌不计入手牌上限。`,
 	yzs_jintingquan: `径庭拳`,
-	yzs_jintingquan_info: `锁定技：你使用【杀】时，若此牌点数你${get.poptip("yzs_chuilian")}弃置过，则你刷新本回合出【杀】数并令之伤害+1；否则此牌需要2张【闪】响应。`,
+	yzs_jintingquan_info: `锁定技：你使用【杀】时，若此牌点数你${get.poptip("yzs_chuilian")}展示过，则你刷新本回合出【杀】数并令之伤害+1；否则此牌需要2张【闪】响应。`,
 	yzs_suzhou: `宿咒`,
 	yzs_suzhou_info: `限定技：你即将死亡时，可获得${get.poptip("yzs_qikuo")}，然后恢复全部体力并摸牌至4张。`,
 	yzs_qikuo: `契阔`,

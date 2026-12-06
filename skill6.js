@@ -5954,8 +5954,8 @@ const skills = {
 				return at;
 			};
 			if (player.storage.yzs_NeutralAttitude === undefined) player.storage.yzs_NeutralAttitude = new Map();
-			for (let key of player.storage.yzs_NeutralAttitude) {
-				if (player.storage.yzs_NeutralAttitude.get(key) > 0) player.storage.yzs_NeutralAttitude.set(key, --player.storage.yzs_NeutralAttitude.get(key))
+			for (const [key, value] of player.storage.yzs_NeutralAttitude) {
+				if (value > 0) player.storage.yzs_NeutralAttitude.set(key, value - 1);
 			}
 		},
 	},

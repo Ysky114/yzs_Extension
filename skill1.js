@@ -496,7 +496,6 @@ const skills = {
 					player.logSkill("yichuirang_yzs");
 				},
 				ai: {
-					jiuOther: true,
 					basic: {
 						useful: (card, i) => {
 							if (_status.event.player.hp > 1) {

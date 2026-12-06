@@ -5900,7 +5900,11 @@ const skills = {
 				forced: true,
 				trigger: { global: "phaseEnd" },
 				filter(event, player) {
-					return player.getHistory('damage').length > 0
+					let history = player.getHistory("damage"), num = 0;
+					for (const evt of history) {
+						if (evt.num>0)num += evt.num;
+					}
+					return num > 1 
 				},
 				async content(event, trigger, player) {
 					await player.recover();

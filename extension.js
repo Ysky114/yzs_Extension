@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.6.1";
+const EXTENSION_VERSION = "0.99.6.2";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -32,7 +32,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 			} catch (error) {
 				console.error("《一中杀》历史战绩模块加载失败，请检查更新以补齐文件", error);
 			}
-			let version = "1.11.3"
+			let version = "1.11.6"
 			const cur = lib.version.split('.').map(Number);
 			const req = version.split('.').map(Number);
 			for (let i = 0; i < Math.max(cur.length, req.length); i++) {
