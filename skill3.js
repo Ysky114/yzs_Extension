@@ -5331,16 +5331,18 @@ const skills = {
 			event.targets[0].addSkill("YourWorth_yzs_phase")
 			if (event.targets[0] != player) await player.loseHp();
 			if (get.translation(event.targets[0]) == "雷古" || get.translation(event.targets[0]) == "雷格") {
-				game.broadcastAll((current) => {
+				game.broadcastAll((current,target) => {
 					_status.tempMusic = `ext:一中杀/audio/かたち.mp3`;
 					game.yzs_playBackgroundMusic();
 					if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/Riko2_yzs.png");
+					if (target.node.avatar) game.yzs_setBackgroundImage(target.node.avatar, "extension/一中杀/image/Reg2_yzs.png");
 					game.yzs_onBackgroundMusicEnd(() => {
 						delete _status.tempMusic;
 						if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/Riko_yzs.png");
+						if (target.node.avatar) game.yzs_setBackgroundImage(target.node.avatar, "extension/一中杀/image/Reg_yzs.png");
 						game.yzs_playBackgroundMusic();
 					}, { once: true });
-				}, player);
+				}, player, event.targets[0]);
 			}
 		},
 		ai: {
@@ -5357,7 +5359,218 @@ const skills = {
 	},
 	//雷古
 	huozangpao_yzs: {
-		group: ["huozangpao_yzs_use", "huozangpao_yzs_start"],
+		Effect: function (player, target) {
+			if (typeof document === "undefined" || !document.body || !player || !target) return;
+			const canvas = document.createElement("canvas");
+			const ctx = canvas.getContext("2d");
+			if (!ctx) return;
+			canvas.className = "yzs-huozangpao-effect";
+			canvas.setAttribute("aria-hidden", "true");
+			canvas.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;z-index:99999;pointer-events:none;background:transparent;";
+			document.body.appendChild(canvas);
+			let bounds = canvas.getBoundingClientRect();
+			const point = current => {
+				if (!current?.isConnected) return null;
+				let rect = current.node?.avatar?.getBoundingClientRect();
+				if (!rect?.width || !rect.height) rect = current.getBoundingClientRect();
+				if (!rect.width || !rect.height) return null;
+				return { x: rect.left + rect.width / 2 - bounds.left, y: rect.top + rect.height / 2 - bounds.top, size: Math.min(rect.width, rect.height) };
+			};
+			let origin = point(player), destination = point(target);
+			if (!origin || !destination || !bounds.width || !bounds.height) {
+				canvas.remove();
+				return;
+			}
+			const launch = 300, arrival = 470, beamDuration = 3000;
+			const beamEnd = launch + beamDuration, duration = beamEnd + 600;
+			const clamp = value => Math.max(0, Math.min(1, value));
+			const ease = value => { const p = clamp(value); return p * p * (3 - 2 * p); };
+			// 多段连环伤害共用一层黑幕，黑幕始终在所有光束下方，避免互相遮盖。
+			let shade = document.querySelector(".yzs-huozangpao-shade");
+			if (!shade) {
+				shade = document.createElement("div");
+				shade.className = "yzs-huozangpao-shade";
+				shade.setAttribute("aria-hidden", "true");
+				shade.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;z-index:99998;pointer-events:none;background:#000;opacity:0;";
+				shade._yzsHuozangpaoOwners = new Map();
+				document.body.appendChild(shade);
+			}
+			const owners = shade._yzsHuozangpaoOwners;
+			owners.set(canvas, 0);
+			const updateShade = () => {
+				if (owners.size) shade.style.opacity = String(Math.max(...owners.values()) * 0.45);
+				else shade.remove();
+			};
+			// 缓存渐变截面和锥形纹理；色层共同收束，避免硬色带及逐帧生成纹理。
+			const beamProfile = document.createElement("canvas"), beamCone = document.createElement("canvas");
+			beamProfile.width = 1; beamProfile.height = 256;
+			beamCone.width = beamCone.height = 256;
+			const profileCtx = beamProfile.getContext("2d"), coneCtx = beamCone.getContext("2d");
+			if (!profileCtx || !coneCtx) {
+				owners.delete(canvas); updateShade(); canvas.remove();
+				return;
+			}
+			const gradient = profileCtx.createLinearGradient(0, 0, 0, 256);
+			const colors = [[0, "#fffef5"], [0.06, "#fffef5"], [0.16, "#ccfaff"], [0.32, "#79c9ff"], [0.44, "#ffe393"], [0.52, "rgba(255,77,47,0.7)"], [0.72, "rgba(56,113,255,0.3)"], [1, "rgba(45,100,255,0.14)"], [1.35, "rgba(35,80,255,0.05)"], [1.75, "rgba(35,80,255,0)"]];
+			for (const [radius, color] of colors) {
+				gradient.addColorStop(0.5 - radius / 3.5, color);
+				gradient.addColorStop(0.5 + radius / 3.5, color);
+			}
+			profileCtx.fillStyle = gradient;
+			profileCtx.fillRect(0, 0, 1, 256);
+			for (let x = 0; x < 256; x++) {
+				const radius = (x + 0.5) / 2;
+				coneCtx.drawImage(beamProfile, 0, 0, 1, 256, x, 128 - radius, 1, radius * 2);
+			}
+			const particles = Array.from({ length: 36 }, (_, i) => ({
+				angle: i * 2.39996, radius: 45 + Math.random() * 75,
+				phase: Math.random() * Math.PI * 2, speed: 0.65 + Math.random() * 0.6,
+			}));
+			const glow = (x, y, radius, alpha, hot = false) => {
+				if (radius <= 0 || alpha <= 0) return;
+				ctx.save();
+				ctx.globalAlpha = clamp(alpha);
+				const fill = ctx.createRadialGradient(x, y, 0, x, y, radius);
+				fill.addColorStop(0, "rgba(255,255,245,1)");
+				fill.addColorStop(0.18, "rgba(225,252,255,0.95)");
+				fill.addColorStop(0.42, hot ? "rgba(255,207,100,0.7)" : "rgba(106,213,255,0.65)");
+				fill.addColorStop(0.7, hot ? "rgba(255,91,29,0.3)" : "rgba(66,100,255,0.25)");
+				fill.addColorStop(1, "rgba(40,90,255,0)");
+				ctx.fillStyle = fill;
+				ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+				ctx.restore();
+			};
+			const stroke = (points, color, width, alpha) => {
+				if (alpha <= 0) return;
+				ctx.globalAlpha = clamp(alpha);
+				ctx.strokeStyle = color;
+				ctx.lineWidth = width;
+				ctx.beginPath();
+				points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+				ctx.stroke();
+			};
+			let frame = 0, stopped = false;
+			const cleanup = () => {
+				if (stopped) return;
+				stopped = true;
+				cancelAnimationFrame(frame);
+				clearTimeout(timer);
+				window.removeEventListener("pagehide", cleanup);
+				owners.delete(canvas);
+				updateShade();
+				canvas.remove();
+			};
+			// 后台页面暂停动画时仍清理本次画布，不触碰音乐、背景或其他特效。
+			const timer = setTimeout(cleanup, duration + 400);
+			window.addEventListener("pagehide", cleanup, { once: true });
+			const start = performance.now();
+			const draw = now => {
+				if (stopped) return;
+				const elapsed = now - start;
+				if (elapsed >= duration || !canvas.isConnected) return cleanup();
+				bounds = canvas.getBoundingClientRect();
+				if (!bounds.width || !bounds.height) return cleanup();
+				// 伤害结算可能移除召唤物；保留最后坐标，让命中特效自然播完。
+				origin = point(player) || origin;
+				destination = point(target) || destination;
+				const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5));
+				const width = Math.round(bounds.width * ratio), height = Math.round(bounds.height * ratio);
+				if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				ctx.clearRect(0, 0, bounds.width, bounds.height);
+				ctx.lineCap = "round";
+				ctx.lineJoin = "round";
+				const scale = Math.max(0.55, Math.min(1.25, origin.size / 100));
+				const dx = destination.x - origin.x, dy = destination.y - origin.y;
+				const distance = Math.hypot(dx, dy), angle = Math.atan2(dy, dx);
+				// 从发射到收束共 3 秒；黑幕随后随余光平滑退去。
+				const fade = 1 - ease((elapsed - (beamEnd - 450)) / 450);
+				owners.set(canvas, ease((elapsed - launch) / 160) * (1 - ease((elapsed - beamEnd) / 450)));
+				updateShade();
+				const charge = ease(elapsed / launch);
+				glow(origin.x, origin.y, (22 + charge * 63) * scale, ease(elapsed / 100) * fade);
+				// 白蓝色能量向炮口汇聚，外圈为橙红色火星。
+				if (elapsed < launch + 100) {
+					for (const part of particles) {
+						const radius = (1 - charge) * part.radius * scale;
+						const a = part.angle + charge * 0.8;
+						const x = origin.x + Math.cos(a) * radius, y = origin.y + Math.sin(a) * radius;
+						stroke([{ x, y }, { x: x + Math.cos(a) * 12 * scale, y: y + Math.sin(a) * 12 * scale }], "#acf5ff", 1.6 * scale, (1 - ease((elapsed - launch) / 100)) * charge);
+					}
+				}
+				if (elapsed >= launch && fade > 0 && distance > 1) {
+					const reach = ease((elapsed - launch) / (arrival - launch));
+					const ux = dx / distance, uy = dy / distance;
+					const edgeX = ux > 0 ? (bounds.width - origin.x) / ux : ux < 0 ? -origin.x / ux : Infinity;
+					const edgeY = uy > 0 ? (bounds.height - origin.y) / uy : uy < 0 ? -origin.y / uy : Infinity;
+					// 贯穿目标后延伸出屏幕，避免炮身在目标身后突然截断。
+					const length = (Math.max(distance, Math.min(edgeX, edgeY)) + 80 * scale) * reach;
+					const half = (50 + Math.sin(elapsed / 65) * 3) * scale * (0.3 + 0.7 * ease((elapsed - launch) / 120));
+					const coneLength = Math.min(240 * scale, Math.max(100 * scale, distance * 0.55));
+					const taper = x => Math.min(1, x / coneLength);
+					ctx.save();
+					ctx.translate(origin.x, origin.y);
+					ctx.rotate(angle);
+					// 前段线性扩宽为锥形，达到最大宽度后维持不变；蓝晕照亮炮身周围。
+					ctx.globalAlpha = fade;
+					const spread = half * 3.5, shoulder = Math.min(coneLength, length);
+					if (shoulder > 0) ctx.drawImage(beamCone, 0, 0, 256 * taper(shoulder), 256, 0, -spread, shoulder, spread * 2);
+					// 交界重叠一个像素，避免旋转后的纹理边缘出现黑缝。
+					if (length > coneLength) ctx.drawImage(beamProfile, coneLength - 1, -spread, length - coneLength + 1, spread * 2);
+					// 沿光束掠过的气流环，使用倾斜椭圆表现高速推进。
+					for (let i = 0; i < 5; i++) {
+						const p = ((elapsed - launch) / 650 + i / 5) % 1;
+						ctx.globalAlpha = Math.sin(p * Math.PI) * fade * 0.65;
+						ctx.strokeStyle = i % 2 ? "#a5eaff" : "#fff4cc";
+						ctx.lineWidth = 2 * scale;
+						ctx.beginPath(); ctx.ellipse(p * length, 0, 9 * scale, half * 1.6 * taper(p * length), -0.2, 0, Math.PI * 2); ctx.stroke();
+					}
+					// 蓝紫电弧位于炮身两侧，内层细白线与外层蓝光叠加。
+					for (let i = 0; i < 4; i++) {
+						const side = i % 2 ? 1 : -1, arc = [];
+						for (let j = 0; j <= 14; j++) {
+							const p = j / 14;
+							const noise = Math.sin(j * 13.7 + i * 7.1 + Math.floor(elapsed / 65) * 1.7);
+							arc.push({ x: p * length, y: (side * half * (1.1 + i * 0.22) + noise * 15 * scale * Math.sin(p * Math.PI)) * taper(p * length) });
+						}
+						stroke(arc, "#426cff", 7 * scale, fade * 0.22);
+						stroke(arc, "#91c7ff", 3 * scale, fade * 0.8);
+						stroke(arc, "#effaff", scale, fade);
+					}
+					ctx.restore();
+					glow(origin.x, origin.y, 70 * scale, fade, true);
+				}
+				if (elapsed >= arrival) {
+					const impact = clamp((elapsed - arrival) / (duration - arrival));
+					const alpha = 1 - ease((elapsed - (beamEnd - 200)) / 800);
+					glow(destination.x, destination.y, (65 + 48 * Math.sqrt(impact)) * scale, alpha, true);
+					glow(destination.x, destination.y, 48 * scale, fade);
+					ctx.save();
+					ctx.translate(destination.x, destination.y);
+					ctx.rotate(angle);
+					// 命中冲击环沿炮口方向展开，最后只留下消散的火星。
+					for (let i = 0; i < 2; i++) {
+						const p = clamp((elapsed - arrival - i * 130) / 620);
+						if (p <= 0 || p >= 1) continue;
+						ctx.globalAlpha = (1 - p) * 0.9;
+						ctx.strokeStyle = i ? "#7ccfff" : "#ffdc8c";
+						ctx.lineWidth = (3 - 2 * p) * scale;
+						ctx.beginPath(); ctx.ellipse(0, 0, (12 + p * 45) * scale, (18 + p * 90) * scale, 0, 0, Math.PI * 2); ctx.stroke();
+					}
+					for (let i = 0; i < particles.length; i++) {
+						const part = particles[i], travel = Math.sqrt(impact) * part.radius * part.speed * 1.6 * scale;
+						const x = Math.cos(part.angle) * travel + impact * 28 * scale;
+						const y = Math.sin(part.angle) * travel + impact * impact * 32 * scale;
+						const tail = (4 + 12 * (1 - impact)) * scale;
+						stroke([{ x, y }, { x: x - Math.cos(part.angle) * tail, y: y - Math.sin(part.angle) * tail }], i % 4 ? "#ffc36d" : "#c0f6ff", (i % 3 ? 1.3 : 2.2) * scale, alpha * (0.65 + Math.sin(part.phase + impact * 8) * 0.2));
+					}
+					ctx.restore();
+				}
+				frame = requestAnimationFrame(draw);
+			};
+			frame = requestAnimationFrame(draw);
+		},
+		group: ["huozangpao_yzs_use", "huozangpao_yzs_start", "huozangpao_yzs_phaseBegin"],
 		subSkill: {
 			start: {
 				trigger: {
@@ -5374,19 +5587,33 @@ const skills = {
 					await player.link()
 					await player.draw(2);
 					let Rikos = game.filterPlayer(cur => get.translation(cur) == "莉可");
-					if (!Rikos.length) return;
-					game.broadcastAll(function (current) {
-						_status.tempMusic = `ext:一中杀/audio/Deep in Abyss.mp3`;
-						game.yzs_playBackgroundMusic();
-
-						game.yzs_setMusicBackground("/extension/一中杀/image/background/huozangpao_yzs_start.jpg");
-
-						game.yzs_onBackgroundMusicEnd(() => {
-							delete _status.tempMusic;
+					if (Rikos.length) {
+						game.broadcastAll(function (current) {
+							_status.tempMusic = `ext:一中杀/audio/Deep in Abyss.mp3`;
 							game.yzs_playBackgroundMusic();
 
-						}, { once: true });
-					}, player)
+							game.yzs_setMusicBackground("/extension/一中杀/image/background/huozangpao_yzs_start.jpg");
+
+							game.yzs_onBackgroundMusicEnd(() => {
+								delete _status.tempMusic;
+								game.yzs_playBackgroundMusic();
+
+							}, { once: true });
+						}, player)
+					} else if(game.hasPlayer(target=>get.translation(target)=="法仆塔")){
+						game.broadcastAll(function (current) {
+							_status.tempMusic = `ext:一中杀/audio/かたち.mp3`;
+							game.yzs_playBackgroundMusic();
+
+							game.yzs_setMusicBackground("/extension/一中杀/image/background/huozangpao_yzs_start2.jpg");
+
+							game.yzs_onBackgroundMusicEnd(() => {
+								delete _status.tempMusic;
+								game.yzs_playBackgroundMusic();
+
+							}, { once: true });
+						}, player)
+					}
 					for (let Riko of Rikos) {
 						game.broadcastAll((current) => {
 							game.yzs_playAudio("ext:一中杀/audio/skill/huozangpao_yzs_Riko.MP3");
@@ -5411,7 +5638,23 @@ const skills = {
 					if (player.hasHistory('sourceDamage', evt => evt.getParent(2) == trigger)) return;
 					await player.draw(2);
 				},
-			}
+			},
+			phaseBegin: {
+				forced: true,
+				popup: false,
+				priority: 13,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player) == "雷古";
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/huozangpao_yzs_phaseBegin.jpg")
+				},
+				sub: true,
+				sourceSkill: "huozangpao_yzs",
+			},
 		},
 		nobracket: true,
 		audio: "ext:一中杀/audio/skill:1",
@@ -5430,6 +5673,7 @@ const skills = {
 		multitarget: true,
 		selectTarget: 1,
 		async content(event, trigger, player) {
+			player.playEffectOL(lib.skill.huozangpao_yzs.Effect, event.targets[0]);
 			let next = player.useCard({ name: "huogong", isCard: true, storage: { huozangpao_yzs: true } }, event.targets);
 			next.baseDamage = 2;
 			await next;

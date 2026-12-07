@@ -307,7 +307,7 @@ const skills = {
 		},
 	},
 	shenyu_yzs: {
-		group: ["shenyu_yzs_use"],
+		group: ["shenyu_yzs_use","shenyu_yzs_effect"],
 		subSkill: {
 			use: {
 				priority: 51,
@@ -341,6 +341,23 @@ const skills = {
 				sub: true,
 				sourceSkill: "shenyu_yzs",
 				"_priority": 5100,
+			},
+			effect: {
+				forced: true,
+				popup: false,
+				priority: 13,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player)=="谭雅"
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/shenyu_yzs_effect.jpg")
+				},
+				"skill_id": "shenyu_yzs_effect",
+				sub: true,
+				sourceSkill: "shenyu_yzs",
 			},
 		},
 		locked: true,
@@ -2533,47 +2550,48 @@ const skills = {
 	Gravity_yzs: {
 		locked: true,
 		forced: true,
+		lastDo: true,
 		priority: 10,
-		trigger: { global: "roundStart" },
+		// 标准回合循环尚未选定下一行动者，换位后会按新座次继续。
+		trigger: { global: "phaseOver" },
 		group: ["Gravity_yzs_start"],
+		filter(event, player) {
+			const closingRound = event._triggering?._yzsGravityRoundEnd;
+			if (_status.over || event.name !== "phaseLoop" || !event._isStandardLoop ||
+				player.storage.Gravity_yzs_round === (closingRound ?? game.roundNumber)) return false;
+			// 同一次轮末检查中，先发动者换位不影响其他重力持有者获得额外回合。
+			if (closingRound != null) return true;
+			const players = game.players.slice().concat(game.dead)
+				.sort((a, b) => parseInt(a.dataset.position) - parseInt(b.dataset.position));
+			const position = parseInt(event.player.dataset.position);
+			const next = players.find(current => parseInt(current.dataset.position) > position) || players[0];
+			// 与 phaseLoop 一样跳过死亡座位；循环经过该座位时会再次触发 phaseOver。
+			if (!next || !game.players.includes(next)) return false;
+			// 仅供轮次规则读取，不加入事件队列，也不提前执行/初始化下一回合。
+			const phase = new lib.element.GameEvent("phase", false);
+			phase.player = next;
+			phase.parent = event;
+			phase.forceDie = true;
+			phase.includeOut = true;
+			if (!lib.onround.every(onRound => onRound(phase, next))) return false;
+			let isRoundEnd = _status.roundSkipped;
+			if (_status.isRoundFilter) {
+				isRoundEnd = _status.isRoundFilter(phase, next);
+			} else if (_status.seatNumSettled) {
+				const seatNum = next.getSeatNum();
+				if (seatNum != 0 && (get.itemtype(_status.lastPhasedPlayer) !== "player" ||
+					seatNum < _status.lastPhasedPlayer.getSeatNum())) isRoundEnd = true;
+			} else if (next === _status.roundStart) {
+				isRoundEnd = true;
+			}
+			return !!isRoundEnd && _status.globalHistory.some(history => history.isRound);
+		},
 		async content(event, trigger, player) {
-			// roundStart 属于尚未开始行动的常规回合。将流程加入该回合的子队列，
-			// 等本次轮首技能全部结算后执行，而非用 insertPhase 排到整个回合之后。
-			const next = game.createEvent("Gravity_yzs_round", false, trigger);
-			next.player = player;
-			next.forceDie = true;
-			next.includeOut = true;
-			next.setContent(async (event, trigger, player) => {
-				const history = game.getGlobalHistory();
-				// 保留来源以跳过新一轮判断，并由 phaseBegin 授予联机临时技能。
-				// 此子队列也会依次结算奇点等技能在重力回合后插入的回合。
-				const phase = player.phase("Gravity_yzs");
-				let suspendedPhaseNumber = false;
-				phase.pushHandler("onPhase", (phase, option) => {
-					if (phase.step == 1 && option.state == "begin" && !suspendedPhaseNumber) {
-						// 常规回合已预先计数，先暂存这一次计数，保证首回合少摸牌等判断正确。
-						// 等 phaseBefore 结束后再调整，避免重触 game.phaseNumber == 0 的开局技能。
-						suspendedPhaseNumber = true;
-						game.phaseNumber--;
-					}
-				});
-				try {
-					await phase;
-				} finally {
-					if (suspendedPhaseNumber) game.phaseNumber++;
-				}
-				if (game.getGlobalHistory() === history) return;
-				// 原回合已在 roundStart 之前初始化过历史，恢复时不会再次初始化。
-				// 保留轮首与额外回合的旧记录，另开一段，避免串用出牌次数和伤害记录。
-				_status.globalHistory.push({ cardMove: [], custom: [], useCard: [], changeHp: [], everything: [] });
-				for (const current of game.players.concat(game.dead)) {
-					current.actionHistory.push({
-						useCard: [], respond: [], skipped: [], lose: [], gain: [],
-						sourceDamage: [], damage: [], custom: [], useSkill: [],
-					});
-					current.stat.push({ card: {}, skill: {}, triggerSkill: {} });
-				}
-			});
+			const round = trigger._triggering?._yzsGravityRoundEnd ?? game.roundNumber;
+			player.storage.Gravity_yzs_round = round;
+			if (trigger._triggering) trigger._triggering._yzsGravityRoundEnd = round;
+			// 保留技能来源，供额外回合开始时授予联机临时技能。
+			player.insertPhase("Gravity_yzs");
 		},
 		subSkill: {
 			start: {
@@ -5994,7 +6012,7 @@ const skills = {
 						return true
 					})
 					.set("ai1", function (button) {
-						return 6 - get.value({ name: button.link[2] })
+						return 6 - get.value(button)
 					})
 					.set("cardsx", cards)
 					.set("position", "h")
@@ -7385,7 +7403,7 @@ const skills = {
 	},
 	//漏瑚
 	yzs_ronghuo: {
-		group: ["yzs_ronghuo_use", "yzs_ronghuo_die","yzs_ronghuo_zhuque"],
+		group: ["yzs_ronghuo_use", "yzs_ronghuo_die", "yzs_ronghuo_zhuque","yzs_ronghuo_effect"],
 		subSkill: {
 			die: {
 				popup: false,
@@ -7539,7 +7557,23 @@ const skills = {
 						return Math.max(player2.getEquipRange(player2.getCards("e")), 1 - num);
 					},
 				},
-			}
+			},
+			effect: {
+				forced: true,
+				popup: false,
+				priority: 13,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player) == "漏瑚";
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/yzs_ronghuo_effect.jpg")
+				},
+				sub: true,
+				sourceSkill: "yzs_ronghuo",
+			},
 		},
 		priority: -5,
 		locked: true,

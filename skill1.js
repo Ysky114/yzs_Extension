@@ -2022,10 +2022,26 @@ const skills = {
 	},
 	//娜兹玲&寅丸星
 	juBao_yzs: {
+		group: ["juBao_yzs_effect"],
+		subSkill: {
+			effect: {
+				forced: true,
+				popup: false,
+				priority: 13,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player) == "娜兹玲&寅丸星";
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/juBao_yzs_effect.png")
+				},
+				sub: true,
+				sourceSkill: "juBao_yzs",
+			},
+		},
 		lastDo: true,
-		locked: true,
-		charlotte: true,
-		unique: true,
 		forced: true,
 		init: function (player, skill) {
 			if (Array.isArray(player.storage.juBao_yzs_distance)) return;
@@ -9006,7 +9022,7 @@ const skills = {
 	},
 	//西行寺幽幽子
 	wangling_yzs: {
-		group: ["wangling_yzs_unrecover", "wangling_yzs_dyingAfter"],
+		group: ["wangling_yzs_unrecover", "wangling_yzs_dyingAfter","wangling_yzs_effect"],
 		locked: true,
 		charlotte: true,
 		unique: true,
@@ -9091,7 +9107,23 @@ const skills = {
 				async content(event, trigger, player) {
 					await player.yzs_changeStorm(event.cost_data[0]);
 				}
-			}
+			},
+			effect: {
+				forced: true,
+				popup: false,
+				priority: 13,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player) == "西行寺 幽幽子";
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/wangling_yzs_effect.png")
+				},
+				sub: true,
+				sourceSkill: "wangling_yzs",
+			},
 		},
 		trigger: {
 			player: "damageEnd"

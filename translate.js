@@ -570,7 +570,7 @@ const translates = {
 	baoTa_yzs_info:`你使用或打出牌时摸1张牌并展示之，若二者颜色相同，本技能本回合失效。`,
 	weiGuang_yzs: "威光",
 	weiGuang_yzs_name:"光符「正义之威光」",
-	weiGuang_yzs_info:`锁定技：你造成负数伤害时改为令目标恢复等量体力。你的多目标【杀】指定目标后可减少任意个目标，每减少1个便对另一目标伤害±1（不可叠加）。
+	weiGuang_yzs_info:`锁定技：你造成负数伤害时改为令目标恢复等量体力。你的多目标【杀】指定目标后可减少任意个目标，每减少1个便对另一目标伤害±1（不可叠加）。<br>
 	出牌阶段，你可消耗任意点${get.poptip("yzs_PP")}，视为使用等量目标数的伤害-1的普通【杀】。`,
 
 	tuiyidele_yzs: "退役得了",
@@ -1843,7 +1843,7 @@ const translates = {
 	yzs_fanzhuan: `翻转`,
 	yzs_fanzhuan_info:`你使用【杀】对其他角色造成伤害时，可改为令其失去2点体力。`,
 	Gravity_yzs: `重力`,
-	Gravity_yzs_info: `锁定技：每轮开始时，你执行额外回合。此回合内你使用牌无距离限制，且使用牌结算后可与其中1名目标角色交换座次。`,
+	Gravity_yzs_info: `锁定技：每轮结束时，你执行额外回合。此回合内你使用牌无距离限制，且使用牌结算后可与其中1名目标角色交换座次。`,
 	Singularity_yzs: `奇点`,
 	Singularity_yzs_info: `觉醒技：你的回合结束时，若你无手牌：
 	恢复全部体力、本局摸牌数+1、更换人物牌至${get.poptip({
@@ -2140,7 +2140,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_chuanling: `传令`, 
 	yzs_chuanling_info: `每回合开始时，若场上无角色持有你给予的${get.poptip("yzs_chuanling_command")}，你摸1张牌，然后将1张手牌正面向上置为任意角色的【令】。`,
 	yzs_chuanling_command: `令`,
-	yzs_chuanling_command_info:`持有者使用与“令”同名的牌时，移去之并摸2张牌。每轮结束时，持有者移去此牌并失去1点体力。`,
+	yzs_chuanling_command_info:`持有者使用与“令”同名的牌时，移去之并摸2张牌。每轮结束时或持有者结束阶段，其移去此牌并失去1点体力。`,
 	yzs_CityWill: `都市之意`,
 	yzs_CityWill_info: `${get.poptip("sxrm_qidingSkill")}：每回合结束时，若你无手牌，你可摸4张牌并分配1点伤害，然后你获得${get.poptip("yzs_zunzhi")}`,
 	yzs_zunzhi: `遵指`,

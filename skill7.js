@@ -4814,8 +4814,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				locked: false,
 				charlotte: true,
 				trigger: {
-					player: "useCard",
-					global: "roundEnd"
+					player: ["useCard", "phaseJieshuBegin"],
+					global:"roundEnd"
 				},
 				filter(event, player) {
 					if (!player.countExpansions("yzs_chuanling")) return false;
