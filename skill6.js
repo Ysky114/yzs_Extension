@@ -3606,6 +3606,11 @@ const skills = {
 				},
 				forced: true,
 				async content(event, trigger, player) {
+					game.broadcast(function () {
+						if (lib.config.background_audio) {
+							game.yzs_playAudio("effect", "recover");
+						}
+					});
 					event.togain = trigger.player.getCards("h");
 					await player.gain(event.togain, trigger.player, "giveAuto", "bySelf");
 					if (typeof trigger.player.maxHp == "number") await player.gainMaxHp(trigger.player.maxHp);
@@ -3619,6 +3624,11 @@ const skills = {
 		},
 		priority: 3,
 		async content(event, trigger, player) {
+			game.broadcast(function () {
+				if (lib.config.background_audio) {
+					game.yzs_playAudio("effect", "recover");
+				}
+			});
 			await player.gainMaxHp();
 		}
 	},

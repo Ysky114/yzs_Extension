@@ -2249,18 +2249,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				player.addSkill("yzs_chuilian_jie")
 			}
 		},
-		mod: {
-			ignoredHandcard(card, player) {
-				if (player.getStorage("yzs_chuilian").includes(get.number(card))) {
-					return true;
-				}
-			},
-			cardDiscardable(card, player, name) {
-				if (player.getStorage("yzs_chuilian").includes(get.number(card))) {
-					return true;
-				}
-			},
-		},
 	},
 	yzs_jintingquan: {
 		group: "yzs_jintingquan_effect",

@@ -7873,7 +7873,7 @@ const skills = {
 	//蕾赛
 	fuse_yzs: {
 		enable: "phaseUse",
-		group: ["fuse_yzs_mark"],
+		group: ["fuse_yzs_mark","fuse_yzs_use"],
 		audio: "ext:一中杀/audio/skill:4",
 		subSkill: {
 			mark: {
@@ -7891,16 +7891,40 @@ const skills = {
 					await trigger.player.addTempSkill("boom_yzs_damaged");
 				},
 			},
+			use: {
+				forced: true,
+				popup: false,
+				trigger: {
+					player: "useCardAfter",
+				},
+				priority: -5,
+				filter(event, player) {
+					if (event.card.name != 'huogong' || !event.card.storage?.fuse_yzs) return false;
+					if (player.hasHistory('sourceDamage', evt => evt.getParent(2) == event)) return false;
+					return true;
+				},
+				async content(event, trigger, player) {
+					game.log(player,"【火攻】未造成伤害，本回合手牌上限+2")
+					player.addTempSkill("fuse_yzs_buff")
+				},
+			},
+			buff: {
+				charlotte: true,
+				mod: {
+					maxHandcard: function (player, num) {
+						return num + 2;
+					},
+				},
+			},
 		},
 		derivation: "boom_yzs",
 		usable: 1,
-		locked: true,
 		filter(event, player) {
 			return true;
 		},
 		async content(event, trigger, player) {
 			await player.draw(2);
-			let next = player.chooseUseTarget({ name: "huogong" }, { isCard: false }, true, false);
+			let next = player.chooseUseTarget({ name: "huogong", storage: { fuse_yzs :true} }, { isCard: false }, true, false);
 			next.forced = false;
 			await next;
 			if (player.hp != 1) return;
