@@ -1925,7 +1925,18 @@ const characters = {
 		skills: ["yzs_LionHeart","yzs_LittleKing"],
 		names: "雷古勒斯",
 		img: "extension/一中杀/image/yzs_Regulus.png",
-	}
+	},
+
+	yzs_Dio: {
+		sex: "male",
+		group: "qun",
+		hp: 3,
+		skills: ["yzs_TheWorld", "yzs_qixi","yzs_EvilKing"],
+		names: "迪奥",
+		img: "extension/一中杀/image/yzs_Dio.png",
+		dieAudios: ["ext:一中杀/audio/die/yzs_Dio.mp3"],
+		isZhugong: true,
+	},
 };
 
 const characterSubstitutes = {
@@ -2107,7 +2118,8 @@ const characterTitles = {
 	yzs_GetoSuguru: `迷惘的咒术师`,
 	yzs_Remilia_Scarlet: `幼小的红月`,
 	yzs_TakabaFumihiko: `欢乐喜剧人`,
-	yzs_Regulus:`强欲大罪司教`,
+	yzs_Regulus: `强欲大罪司教`,
+	yzs_Dio:`恶人的救世主`,
 };
 const characterIntros = {
 	Enrico_Pucci_yzs: `恩里克·普奇，通称“普奇神父”，漫画《JOJO的奇妙冒险：石之海》及其衍生作品中的反派角色。他是前作的大BOSS，乔斯达家族的宿敌——迪奥·布兰度的挚友。与迪奥一同追求名为“天堂”的存在。普奇担任绿海豚街监狱的教诲师，对神学有充分的了解与研究。在迪奥被远征埃及的星尘十字军杀死后，普奇继承了他的理想，致力于实现迪奥所描绘过的“天堂”。为了得到到达天堂的方法，他设计陷害了空条徐伦，使其被判刑进入绿海豚街监狱，以此为诱饵迫使空条承太郎现身并夺取其记忆，引发了《石之海》的故事。`,
@@ -2264,6 +2276,7 @@ const characterIntros = {
 	yzs_Remilia_Scarlet: `蕾米莉亚·斯卡蕾特，系列作品《东方Project》中的角色，于《东方红魔乡》作为六面BOSS首次登场。她是居住在红魔馆的吸血鬼，是红魔馆的主人，拥有操纵命运程度的能力。虽然年龄有500岁，但是性格像小孩子一样幼稚任性，而且非常高傲。吸血鬼异变和红雾异变的发起者，在东方红魔乡中作为最终BOSS被击败后于东方萃梦想中首次成为自机角色。`,
 	yzs_TakabaFumihiko:`高羽史彦，男，芥见下下创作的漫画《咒术回战》及其衍生作品中的角色，是死灭回游的泳者之一，年龄35岁，曾是搞笑艺人。在死灭回游初期，高羽史彦登场帮助伏黑惠对抗古代术士。高羽史彦的术式名为“超人”，是确信能把人逗乐的想象变为现实的能力，但本人对此一无所知。在死灭回游中，得分0；在最终篇章，与乙骨忧太组队对抗羂索，高羽史彦发动术式将羂索带入喜剧演出中分散注意力，乙骨忧太趁机给予致命一击，导致羂索被斩首`,
 	yzs_Regulus: `雷格鲁斯·柯尼亚斯是轻小说《Re：从零开始的异世界生活》及其衍生作品中的角色。作为魔女教大罪司教“强欲”担当，他拥有“狮子的心脏”和“小小的王”两种权能，能通过时间静止使攻击无效化，并将心脏寄存于妻子体内维持能力运转。其曾强娶希尔菲·埃尔玛特为妻，曾想强娶爱蜜莉雅、福尔图娜为妻。雷格鲁斯存活超过百年，曾以一人之力摧毁“佛拉基亚”帝国城塞都市盖库拉，并娶妻291人，残杀至仅存53人，选妻标准苛刻且要求妻子保持无表情状态。他表面宣称无欲，实则通过暴力强加自我价值观，性格极端自我。在水门都市篇中，其劫持爱蜜莉雅并引发与莱因哈鲁特·梵·阿斯特蕾亚的决战，最终因权能被破解导致心脏停跳，遭反复攻击后溺亡。现灵魂存在于被菜月昴吸收的“强欲”魔女因子中，在第四季“丧失篇”中登场。`,
+	yzs_Dio: `迪奥·布兰度，漫画《JOJO的奇妙冒险》及其衍生作品中的角色，贯穿全篇的重要反派，也是《JOJO的奇妙冒险:幻影之血》的主人公。他是邪恶的化身，是乔斯达家族的宿敌，被其信徒称作“恶人的救世主”。1881年，出身贫民窟的迪奥进入了乔斯达大宅，成为了乔斯达家的养子。他在此期间接触到了石鬼面的秘密，并于1887年杀害养父成为了吸血鬼。为了对抗迪奥，他的义兄弟乔纳森·乔斯达进行了波纹气功的修行与其战斗。1987年，与乔纳森肉体融合的迪奥从百年的沉睡中苏醒，他在埃及获得了一种名为“替身”的力量，并聚集了大量邪恶的信徒。为了打破血脉的诅咒，空条承太郎与其伙伴们组成了“星尘十字军”，在五十天内远赴埃及击杀迪奥，创造了一场奇迹之旅。`,
 
 };
 const characterReplaces = {
@@ -2276,7 +2289,7 @@ const characterSort = {
 		"TimeThief_yzs", "Patriot_yzs", "QiGongMaster_yzs", "yinBochen_yzs", "Reze_yzs", "Ren_yzs", "Alastor_yzs", "TimeGuard_yzs", "LoverW_yzs",
 		"Frisk_yzs", "Yan_yzs", "DarkKnight_yzs", "BaiLu_yzs", "HaiWeier_yzs", "DomenicoPucci_yzs", "Rafau_yzs", "Arlecchino_yzs", "GunTwins_yzs",
 		"Tanya_yzs", "KunYee_yzs", "WangQian_yzs", "WhiteSnake_EnricoPucci_yzs", "GoldenOrly_yzs", "yzs_Elysia", "yzs_DanHeng", "yzs_ThreeBirds",
-		"yzs_Laetitia","yzs_Regulus"],
+		"yzs_Laetitia", "yzs_Regulus","yzs_Dio"],
 	otherworldPack_yzs: ["jealous_witch_yzs", "wuyingYFY_yzs", "Cana_yzs", "Lazy_twins_yzs", "chenxu_yzs", "AngryFeng_yzs", "Unbelieve_xiangzi_yzs",
 		"Halo_yzs", "lianjinzhencai_yzs", "weaponmaster_yzs", "ChainsawCock_yzs", "Qianmian_Limu_yzs", "EastYang_yzs", "Denglanxitaro_yzs",
 		"Zhonghuang_yzs", "Xiangbolin_yzs", "cunhe_yzs", "tangjiheChao_yzs", "AdmiredWitch_yzs", "Innocent_xiangzi_yzs", "DreamWitch_yzs",

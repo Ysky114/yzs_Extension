@@ -213,6 +213,7 @@ const translates = {
 	yzs_Remilia_Scarlet: `蕾米莉亚`,
 	yzs_TakabaFumihiko: `高羽史彦`,
 	yzs_Regulus:`雷古勒斯`,
+	yzs_Dio: `迪奥`,
 
     // 技能台词
 
@@ -2071,7 +2072,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	${get.poptip("sing_yzs")}3：你弃置装备区和延时区的所有牌，然后展示任意张不同牌名的即时牌，视为使用之。`,
 
 	yzs_chuilian: `锤炼`,
-	yzs_chuilian_info: `锁定技：你使用或打出基本牌后，摸1张牌并可展示1张手牌，你记录展示牌的点数。`,
+	yzs_chuilian_info: `锁定技：你使用或打出基本牌后，摸1张牌并可重铸1张手牌，你记录重铸牌的点数。`,
 	yzs_jintingquan: `径庭拳`,
 	yzs_jintingquan_info: `锁定技：你使用【杀】时，若此牌点数你${get.poptip("yzs_chuilian")}展示过，则你刷新本回合出【杀】数并令之伤害+1；否则此牌需要2张【闪】响应。`,
 	yzs_suzhou: `宿咒`,
@@ -2142,14 +2143,22 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_chuanling_command: `令`,
 	yzs_chuanling_command_info:`持有者使用与“令”同名的牌时，移去之并摸2张牌。每轮结束时或持有者结束阶段，其移去此牌并失去1点体力。`,
 	yzs_CityWill: `都市之意`,
-	yzs_CityWill_info: `${get.poptip("sxrm_qidingSkill")}：每回合结束时，若你无手牌，你可摸4张牌并分配1点伤害，然后你获得${get.poptip("yzs_zunzhi")}`,
+	yzs_CityWill_info: `${get.poptip("sxrm_qidingSkill")}：每回合结束时，若你无手牌，你可摸4张牌并分配1点伤害，然后你获得${get.poptip("yzs_zunzhi")}。`,
 	yzs_zunzhi: `遵指`,
 	yzs_zunzhi_info: `锁定技：你发动${get.poptip("yzs_chuanling")}时，弃置所有手牌。`,
 
 	yzs_LionHeart: `狮子心`,
 	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张手牌，若为红桃，令之+/-1，然后你摸1张牌；否则本技能本回合失效。`,
 	yzs_LittleKing: `小国王`,
-	yzs_LittleKing_info:`每轮开始时，你可令1名角色摸3张牌，本轮内其手牌对你可见。`,
+	yzs_LittleKing_info: `每轮开始时，你可令1名角色摸3张牌，本轮内其手牌对你可见。`,
+
+	yzs_TheWorld: `世界`,
+	yzs_TheWorld_info: `每轮限1次：每名角色的回合结束时，你可执行一个仅有摸牌或出牌阶段的回合，此回合内你摸牌数、
+	出【杀】数为你体力上限、其他角色不可响应你的牌，且你造成伤害改为于回合结束时累计结算。`,
+	yzs_qixi: `奇袭`,
+	yzs_qixi_info: `每回合限1次：其他角色脱离濒死时，你可对其使用1张【杀】，若你首次因此命中其，你增加1点体力上限并恢复1点体力。`,
+	yzs_EvilKing: `恶之帝王`,
+	yzs_EvilKing_info:`主公技：每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
 };
 
 export default translates;

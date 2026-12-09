@@ -6796,6 +6796,7 @@ const skills = {
 				.forResult();
 		},
 		async content(event, trigger, player) {
+			await player.modedDiscard(event.cards);
 			let card = false;
 			if (event.cards?.length) {
 				card = event.cards[0];

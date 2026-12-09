@@ -2205,14 +2205,14 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					return a - b;
 				});
 				if (storage.length) {
-					dialog.addText(`已展示过的点数：`);
+					dialog.addText(`已重铸过的点数：`);
 					let str = ``;
 					for (let num of storage) {
 						str += num + ' ';
 					}
 					dialog.addText(str);
 				} else {
-					dialog.addText(`当前未展示过牌`);
+					dialog.addText(`当前未重铸过牌`);
 				}
 			},
 		},
@@ -2229,7 +2229,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				target.countCards("h") < 1
 					? { bool: false }
 					: await target
-						.chooseCard('h', "锤炼", `你可展示1张手牌，并记录此牌点数，此点数的牌不计入手牌上限`)
+						.chooseCard('h', "锤炼", `你可重铸1张手牌，并记录此牌点数`)
 						.set("forced", false)
 						.set("ai", card => {
 							const player = get.event().player;
@@ -2243,7 +2243,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						.forResult();
 			if (result?.bool && result.cards?.length) {
 				player.markAuto("yzs_chuilian", result.cards[0].number)
-				await player.showCards(result.cards);
+				await player.recast(result.cards);
 			}
 			if (player.countMark("yzs_chuilian_awake") && player.getStorage("yzs_chuilian").length >= 13) {
 				player.addSkill("yzs_chuilian_jie")
@@ -4799,6 +4799,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			command: {
 				priority: -9,
 				forced: true,
+				nopop:true,
 				locked: false,
 				charlotte: true,
 				trigger: {
@@ -5076,6 +5077,504 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				if (tag == "viewHandcard" && (!player.isIn() || target == player || !target.hasSkill("yzs_LittleKing_visible"))) return false;
 			},
 		},
-	}
+	},
+	//迪奥
+	yzs_TheWorld: {
+		group: ["yzs_TheWorld_buff1", "yzs_TheWorld_start","yzs_TheWorld_kill"],
+		subSkill: {
+			buff1: {
+				priority: 145,
+				popup: false,
+				forced: true,
+				trigger: {
+					player:"phaseBegin"
+				},
+				filter(event, player) {
+					return event.skill =="yzs_TheWorld"
+				},
+				async content(event, trigger, player) {
+					player.addSkill("yzs_TheWorld_buff")
+				}
+			},
+			start: {
+				priority: 351,
+				trigger: {
+					global: "phaseBefore",
+					player: "enterGame",
+				},
+				locked: true,
+				popup:false,
+				forced: true,
+				filter(event, player) {
+					return (event.name != "phase" || game.phaseNumber == 0) && game.hasPlayer(target => get.translation(target) =="恩里克 普奇")
+				},
+				async content(event, trigger, player) {
+					let target = game.filterPlayer(target => get.translation(target) == "恩里克 普奇")
+					if (target?.length) {
+						target = target[0];
+						target.chat("你是王中之王，我想要追随你")
+						game.broadcastAll(() => {
+							game.yzs_playAudio("ext:一中杀/audio/skill/yzs_TheWorld_start.MP3");
+						});
+					}
+				},
+			},
+			kill: {
+				priority: 414,
+				forced: true,
+				popup:false,
+				trigger: {
+					source:"dieAfter"
+				},
+				filter(event, player) {
+					return !player.countMark("yzs_TheWorld_kill") && game.hasPlayer(cur => get.translation(cur).includes("承太郎") || cur.name =="HuangJOJO_yzs")
+				},
+				async content(event, trigger, player) {
+					player.addMark("yzs_TheWorld_kill",1,false)
+					let audio = "ext:一中杀/audio/skill/yzs_TheWorld_kill.mp3";
+					game.broadcastAll((player, audio) => {
+						game.yzs_playAudio(audio);
+					}, player, audio);
+				},
+			},
+		},
+		logTarget: "player",
+		round: 1,
+		priority: 17,
+		trigger: {
+			global:"phaseAfter"
+		},
+		async cost(event, trigger, player) {
+			let result = await player.chooseButton([
+				get.prompt("yzs_TheWorld"),
+				[
+					[
+						["phaseDraw", "摸牌阶段"],
+						["phaseUse", "出牌阶段"],
+					],
+					"textbutton",
+				],
+			])
+				.set("forced", false)
+				.set("selectButton", 1)
+				.set("filterButton", function (button) {
+					return true;
+				})
+				.set("ai", (button) => {
+					const player = get.player();
+					if (button.link == "phaseDraw") return player.maxHp - player.countCards("h") / 3;
+					return player.countCards("h", { name: "sha" })-2;
+				})
+				.forResult();
+			if (result?.bool && result.links?.length) {
+				event.result = {
+					bool: true,
+					cost_data:result.links[0]
+				}
+			}
+		},
+		async content(event, trigger, player) {
+			if (event.cost_data == "phaseDraw") {
+				let audio = "ext:一中杀/audio/skill/yzs_TheWorld.mp3";
+				game.broadcastAll((player, audio) => {
+					game.yzs_playAudio(audio);
+				}, player, audio);
+			} else {
+				let audio = "ext:一中杀/audio/skill/yzs_TheWorld"+Math.ceil(6*Math.random())+".mp3"
+				game.broadcastAll((player,audio) => {
+					_status.yzs_TheWorld = true;
+					game.yzs_playAudio(audio);
+					setTimeout(function () {
+						ui.backgroundMusic.pause();
+					}, 1500);
+					player.$skill("THE WORLD", "legend", "fire");
+					var imagePath = lib.assetURL + "/extension/一中杀/image/background/timeStop.gif";
+					var duration = 4000;
+
+					var img = game.yzs_createEffectMedia("img");
+					img.src = imagePath;
+
+					// 改进的样式设置
+					img.style.position = "fixed";
+					img.style.left = "0";
+					img.style.top = "0";
+					img.style.width = "100%"; // 改为100%
+					img.style.height = "100%"; // 改为100%
+					img.style.objectFit = "cover";
+
+					// 确保覆盖整个视口
+					img.style.minWidth = "100vw";
+					img.style.minHeight = "100vh";
+
+					// 防止图片被缩放影响
+					img.style.transform = "none";
+
+					img.style.zIndex = "9999";
+					img.style.opacity = 0.5;
+					img.style.pointerEvents = "none"; // 防止点击事件被阻挡
+
+					document.body.appendChild(img);
+
+					// 确保图片在视口最前方
+					img.style.transition = "opacity 1s ease-out";
+
+					setTimeout(function () {
+						img.style.opacity = 0;
+						setTimeout(function () {
+							if (img.parentNode) {
+								img.remove();
+							}
+						}, 1000);
+					}, duration);
+
+					// 其他效果保持不变...
+					document.documentElement.style.transform = "scale(1.2)";
+					document.body.style.filter = "invert(100%)";
+
+					setTimeout(function () {
+						document.body.style.filter = "none";
+						document.documentElement.style.transform = "scale(1)";
+						document.documentElement.style.position = "fixed";
+						document.documentElement.style.top = "0";
+						document.documentElement.style.left = "0";
+					}, 2000);
+
+					document.documentElement.style.filter = "invert(100%)";
+					setTimeout(function () {
+						document.documentElement.style.filter = "none";
+						document.documentElement.style.filter = "grayscale(70%)";
+					}, 3000);
+				}, player, audio);
+				await new Promise(r => setTimeout(r, 5000))
+				audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(8 * Math.random()) + ".mp3"
+				game.broadcastAll((audio) => {
+					game.yzs_playAudio(audio);
+				}, audio);
+				player
+					.when("dieBefore")
+					.filter(() => document.documentElement.style.filter == "grayscale(70%)")
+					.then((trigger) => {
+						game.broadcastAll(() => {
+							if (!_status.yzs_TheWorld) return;
+							_status.yzs_TheWorld = false;
+							document.documentElement.style.filter = "none";
+							//↑消除之前技能里的黑白等效果
+							game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
+							//↑播放时停结束的语音
+							setTimeout(() => {
+								var music = lib.config.background_music;
+								if (music && music != "music_off") ui.backgroundMusic.play();
+							}, 2000)
+							//↑播放背景音乐
+						});
+					});
+			}
+			const next = player.insertPhase("yzs_TheWorld");
+			next.set("phaseList", [event.cost_data+"|yzs_TheWorld"]);
+		}
+	},
+	yzs_TheWorld_buff: {
+		group: ["yzs_TheWorld_buff_draw", "yzs_TheWorld_buff_damage1", "yzs_TheWorld_buff_end","yzs_TheWorld_buff_dying"],
+		subSkill: {
+			dying: {
+				priority: 51,
+				forced: true,
+				popup:false,
+				trigger: {
+					player:"dying"
+				},
+				async content(event, trigger, player) {
+					let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_dying.mp3"
+					game.broadcastAll((audio) => {
+						game.yzs_playAudio(audio);
+					}, audio);
+				}
+			},
+			draw: {
+				priority: 14,
+				trigger: {
+					player: "phaseDrawBegin2",
+				},
+				popup: false,
+				forced: true,
+				filter(event, player) {
+					return !event.numFixed;
+				},
+				async content(event, trigger, player) {
+					trigger.num += player.maxHp - 2;
+				},
+			},
+			damage1: {
+				priority: 72,
+				marktext: "时",
+				forced: true,
+				popup:false,
+				intro: {
+					name: "时停",
+					"name2": "时停",
+					content: "时间恢复流动时，将受到$点伤害",
+				},
+				trigger: {
+					source:"damageBefore"
+				},
+				filter(event, player) {
+					return true;
+				},
+				async content(event, trigger, player) {
+					trigger.cancel();
+					if (trigger.num > 0) {
+						trigger.player.addMark("yzs_TheWorld_buff_damage1", trigger.num, false);
+					}
+				}
+			},
+			end: {
+				priority: 4124,
+				forced: true,
+				forceDie:true,
+				popup: false,
+				trigger: {
+					global: "phaseAfter",
+				},
+				async content(event, trigger, player) {
+					player.removeSkill("yzs_TheWorld_buff");
+					if (_status.yzs_TheWorld) {
+						if (!game.hasPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1") >= cur.hp)) {
+							let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_end.mp3"
+							game.broadcastAll((audio) => {
+								game.yzs_playAudio(audio);
+							}, audio);
+						} else if (game.hasPlayer(cur => get.translation(cur).includes("承太郎") || cur.name == "HuangJOJO_yzs")) {
+							let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_end_jotaro.mp3"
+							game.broadcastAll((audio) => {
+								game.yzs_playAudio(audio);
+							}, audio);
+						} else if (game.hasPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1") >= 5)) {
+							let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_end_roadroller.mp3"
+							game.broadcastAll((audio) => {
+								game.yzs_playAudio(audio);
+							}, audio);
+						} else {
+							let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_end" + Math.ceil(3 * Math.random()) + ".mp3"
+							game.broadcastAll((audio) => {
+								game.yzs_playAudio(audio);
+							}, audio);
+						}
+						await new Promise(r => setTimeout(r, 2000))
+					}
+					game.broadcastAll(() => {
+						if (!_status.yzs_TheWorld) return;
+						_status.yzs_TheWorld = false;
+						document.documentElement.style.filter = "none";
+						//↑消除之前技能里的黑白等效果
+						game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
+						//↑播放时停结束的语音
+						setTimeout(() => {
+							var music = lib.config.background_music;
+							if (music && music != "music_off") ui.backgroundMusic.play();
+						}, 2000)
+						//↑播放背景音乐
+					});
+					for (let target of game.filterPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1"))) {
+						let num = target.countMark("yzs_TheWorld_buff_damage1");
+						target.removeMark("yzs_TheWorld_buff_damage1", num, false);
+						await target.damage(num);
+					}
+				}
+			},
+		},
+		mod: {
+			cardUsable: function (card, player, num) {
+				if (card.name == 'sha') return num + player.maxHp - 1;
+			},
+		},
+		priority: 14,
+		forced: true,
+		locked: false,
+		popup: false,
+		charlotte:true,
+		trigger: {
+			player: "useCard",
+		},
+		filter(event, player) {
+			return true
+		},
+		async content(event, trigger, player) {
+			if (get.tag(trigger.card, "damage")) {
+				let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff" + Math.ceil(6 * Math.random()) + ".mp3"
+				game.broadcastAll((audio) => {
+					game.yzs_playAudio(audio);
+				}, audio);
+			}
+			trigger.directHit.addArray(game.players.filter(cur => cur != player));
+		},
+	},
+	yzs_qixi: {
+		group: ["yzs_qixi_mark"],
+		subSkill: {
+			mark: {
+				popup: false,
+				forced: true,
+				priority: 145,
+				trigger: {
+					player:"shaDamage"
+				},
+				filter(event, player) {
+					if (player.getStorage("yzs_qixi_mark").includes(event.target)) return false;
+					let evt = event.getParent(3);
+					game.log(evt.name);
+					return evt?.name =="yzs_qixi"
+				},
+				async content(event, trigger, player) {
+					player.markAuto("yzs_qixi_mark", [trigger.target]);
+					let audio = "ext:一中杀/audio/skill/yzs_qixi_mark" + Math.ceil(4 * Math.random()) + ".mp3"
+					game.broadcastAll((player, audio) => {
+						game.yzs_playAudio(audio);
+					}, player, audio);
+					await player.gainMaxHp();
+					await player.recover();
+					if (player.maxHp >= 6 ) {
+						player.addMark("yzs_qixi",1,false)
+						game.broadcastAll(function (current) {
+							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/yzs_Dio2.png");
+							if (_status.tempMusic != `ext:一中杀/audio/VOODOO KINGDOM.mp3`) {
+								_status.tempMusic = `ext:一中杀/audio/VOODOO KINGDOM.mp3`;
+								game.yzs_playBackgroundMusic();
+							}
+							game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/yzs_qixi.jpg');
+						}, player)
+					}
+				}
+			}
+		},
+		usable: 1,
+		priority: -9,
+		logTarget:"player",
+		trigger: {
+			global:"dyingAfter"
+		},
+		filter(event, player) {
+			if (event.player == player) return false;
+			return event.player.isIn() &&lib.filter.targetEnabled({ name: "sha" }, player, event.player) && (player.hasSha() || _status.connectMode && player.countCards("h") > 0);
+		},
+		async content(event, trigger, player) {
+			await player.chooseToUse(
+				function (card, player2, event2) {
+					if (get.name(card) != "sha") {
+						return false;
+					}
+					return lib.filter.filterCard.apply(this, arguments);
+				},
+				"奇袭：是否对" + get.translation(trigger.player) + "使用一张杀？"
+			).set("logSkill", "yzs_qixi").set("complexSelect", true).set("complexTarget", true).set("filterTarget", function (card, player2, target) {
+				if (target != _status.event.sourcex && !ui.selected.targets.includes(_status.event.sourcex)) {
+					return false;
+				}
+				return lib.filter.targetEnabled.apply(this, arguments);
+			}).set("sourcex", trigger.player);
+		},
+	},
+	yzs_EvilKing: {
+		global: "yzs_EvilKing_global",
+		subSkill: {
+			backup2: {
+				filterCard: () => false,
+				selectCard: -1,
+				log: false,
+				sub: true,
+				sourceSkill: "yzs_EvilKing",
+			},
+			global: {
+				enable:"chooseToUse",
+				hiddenCard(player, name) {
+					if (!game.zhu?.hasSkill("yzs_EvilKing")) return false;
+					if (player.hasSkill("yzs_EvilKing")) return false;
+					return !player.countMark("yzs_EvilKing")&&player.countCards("h") > 0&&name=="jiu";
+				},
+				filter(event, player) {
+					if (player.hasSkill("yzs_EvilKing")) return false;
+					if (player.countMark("yzs_EvilKing")) return false;
+					if (!game.zhu?.hasSkill("yzs_EvilKing")) return false
+					if (event.type == "wuxie") return false;
+					if (player.countCards("h", {name:"sha"}) < 1) return false;
+					const card = { name: "jiu", isCard: true };
+					if (event.filterCard(card, player, event)) return true;
+					return false;
+				},
+				filterCard: {name:"sha"},
+				filterTarget: function (card, player, target) {
+					return player != target && target.hasSkill("yzs_EvilKing")&&target.isZhu2();
+				},
+				selectTarget: 1,
+				selectCard: 1,
+				viewAs: {
+					name: "jiu",
+					suit: "none",
+					number: null,
+					isCard: true,
+				},
+				position: "h",
+				popname: true,
+				ignoreMod: true,
+				ai1(card) {
+					return 1 / (1.1 + Math.max(-1, get.value(card)));
+				},
+				ai2(target) {
+					return get.attitude(get.player(), target);
+				},
+				log: false,
+				async precontent(event, trigger, player) {
+					const target = event.result.targets[0];
+					player.logSkill("yzs_EvilKing_global", target);
+					player.addMark("yzs_EvilKing",1,false);
+					await player.give(event.result.cards.slice(), target);
+					var viewAs = new lib.element.VCard({
+						name: event.result.card.name,
+						nature: event.result.card.nature,
+						isCard: true,
+					});
+					game.broadcastAll(viewAs => {
+						lib.skill.yzs_EvilKing_backup2.viewAs = viewAs;
+					}, viewAs);
+					var evt = event.getParent();
+					evt.set("_backupevent", "yzs_EvilKing_backup2");
+					evt.set("openskilldialog", `请选择${get.translation(viewAs.nature)}${get.translation(viewAs.name)}的目标`);
+					evt.backup("yzs_EvilKing_backup2");
+					evt.set("norestore", true);
+					evt.set("custom", {
+						add: {},
+						replace: { window() { } },
+					});
+					evt.goto(0);
+					await game.delayx();
+				},
+				ai: {
+					order: 10,
+					result: {
+						player: 1,
+					},
+				},
+			},
+		},
+		nobracket: true,
+		zhuSkill: true,
+		priority: 35,
+		trigger: {
+			global: "phaseBefore",
+			player: "enterGame",
+		},
+		locked: true,
+		forced: true,
+		filter(event, player) {
+			return (event.name != "phase" || game.phaseNumber == 0)
+		},
+		async content(event, trigger, player) {
+			game.broadcastAll(function (current) {
+				_status.tempMusic = `ext:一中杀/audio/VOODOO KINGDOM.mp3`;
+				game.yzs_playBackgroundMusic();
+				game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/yzs_EvilKing.jpg');
+			}, player)
+			game.addGlobalSkill("yzs_EvilKing_global")
+		},
+	},
 }
 export default skills;

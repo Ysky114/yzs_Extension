@@ -8402,7 +8402,7 @@ const skills = {
 		audio: "ext:一中杀/audio/skill:1",
 		juexingji: true,
 		trigger: {
-			player: "phaseJieshu"
+			player: "phaseZhunbeiBegin"
 		},
 		filter(event, player) {
 			return player.hp == 1 && player.hujia > 0;

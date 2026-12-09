@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.6.5";
+const EXTENSION_VERSION = "0.99.6.6";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -63,7 +63,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				];
 				//史诗 SS
 				var pj_ss = [
-					"Jovanlin_yzs", "lianhua_yzs", "yagamiLight_yzs", "Floris_yzs", "yzs_Kenjaku", "yzs_GetoSuguru",
+					"Jovanlin_yzs", "lianhua_yzs", "yagamiLight_yzs", "Floris_yzs", "yzs_Kenjaku", "yzs_GetoSuguru","yzs_Dio",
 					"Seele_Vollerei_yzs", "TimeThief_yzs", "QiGongMaster_yzs", "yinBochen_yzs", "Ren_yzs", "BaiLu_yzs", "HaiWeier_yzs", "Rafau_yzs",
 					"GunTwins_yzs", "Cana_yzs", "AngryFeng_yzs", "Zhonghuang_yzs", "AdmiredWitch_yzs", "yzs_Youmu", "cunhe_yzs", "Patriot_yzs",
 					"DimensionWitch_yzs", "LegolaShuang_yzs", "LiTong_yzs", "VanXiongYong_yzs", "Tanya_yzs", "SCP096_yzs", "FushiguroToji_yzs",
@@ -666,7 +666,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 						"yzs_Laetitia",
 						"yzs_GetoSuguru",
 						"yzs_TakabaFumihiko",
-						"yzs_Regulus"
+						"yzs_Regulus",
+						"yzs_Dio"
 					]
 				},
 				{
