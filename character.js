@@ -1930,7 +1930,7 @@ const characters = {
 	yzs_Dio: {
 		sex: "male",
 		group: "qun",
-		hp: 3,
+		hp: 4,
 		skills: ["yzs_TheWorld", "yzs_qixi","yzs_EvilKing"],
 		names: "迪奥",
 		img: "extension/一中杀/image/yzs_Dio.png",

@@ -5573,7 +5573,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				game.yzs_playBackgroundMusic();
 				game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/yzs_EvilKing.jpg');
 			}, player)
-			game.addGlobalSkill("yzs_EvilKing_global")
+			await player.loseMaxHp();
+			let targets = game.filterPlayer();
+			await Promise.all(targets.map((target) => target.draw()));
 		},
 	},
 }
