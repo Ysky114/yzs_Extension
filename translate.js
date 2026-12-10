@@ -1642,7 +1642,7 @@ const translates = {
 	duyidexiang_yzs_buff3: `独一的相·Ⅲ`,
 	duyidexiang_yzs_buff3_info: `限定技：${get.poptip("wuyongchang_yzs")}：你视为使用无距离限制且不可响应的普通【杀】。`,
 	wosiguwozai_yzs: `我思故我在`,
-	wosiguwozai_yzs_info: `锁定技：你失去手牌【杀】时获得1点${get.poptip("Passion_yzs")}。
+	wosiguwozai_yzs_info: `锁定技：你失去手牌【杀】时获得1点${get.poptip("Passion_yzs")}。<br>
     ${get.poptip("RE_FC")}：激情5：若当前不为${get.poptip("chenyuStorm")}，你召引之并获得：<br>${get.poptip("sing_yzs")}5：失去本吟唱并终止之。场上角色受到伤害时，本吟唱-1。
 【谶语风暴】结束时，失去本吟唱并获得剩余吟唱数点激情；否则将上述吟唱变为5，并令${get.poptip("shigu_yzs_buff")}角色恢复或失去1点体力。`,
 
@@ -1667,7 +1667,7 @@ const translates = {
 	gufaguanxing_yzs: `古法观星`,
 	gufaguanxing_yzs_info: `${get.poptip("RE_Mystic")}：获得本神秘术阶数张<font color="#f56161">【火星】</font>。`,
 	duyideyuanman_yzs: `独一的圆满`,
-	duyideyuanman_yzs_info: `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>激情X（初始为1，使用${get.poptip("RE_Mystic")}时+1，至多为5）：
+	duyideyuanman_yzs_info: `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>${get.poptip("RE_FC")}：激情X（初始为1，使用${get.poptip("RE_Mystic")}时+1，至多为5）：
 	若X为5，依次移去“星环”内全部牌，本次结算中移去${get.poptip("planetCard_yzs")}效果数字+1，结算后获得2张<font color="#f9e99e">【盈月】</font>并重置X为1；否则获得1张<font color="#f9e99e">【盈月】</font>。`,
 
 	sishengzhijian_yzs: `死生之间`, 
@@ -2088,7 +2088,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_wuweizhuanbian: `无为转变`,
 	yzs_wuweizhuanbian_info: `你使用基本牌对目标角色生效后，可观看并将其1张手牌当做任意装备牌对其使用。`,
 	yzs_suhun: `塑魂`,
-	yzs_suhun_info: `出牌阶段，你可弃置任意角色装备区内1张牌，然后令其恢复或失去1点体力。若弃置的不为因${get.poptip("yzs_wuweizhuanbian")}而装备的牌，本技能本阶段失效。`,
+	yzs_suhun_info: `出牌阶段，你可弃置任意角色装备区内1张牌并摸1张牌，然后令其恢复或失去1点体力。若弃置的不为因${get.poptip("yzs_wuweizhuanbian")}而装备的牌，本技能本阶段失效。`,
 	yzs_tuisheng: `蜕生`,
 	yzs_tuisheng_info: `锁定技：你不于濒死状态下恢复体力时，若你体力上限<8，增加1点体力上限。你体力上限首次增加至6/8时，获得${get.poptip("yzs_zibiyuandunguo")}/${get.poptip("yzs_bianshajilingti")}。`,
 	yzs_zibiyuandunguo: `自闭圆顿裹`,
@@ -2158,8 +2158,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_qixi: `奇袭`,
 	yzs_qixi_info: `每回合限1次：其他角色脱离濒死时，你可对其使用1张【杀】，若你首次因此命中其，你增加1点体力上限并恢复1点体力。`,
 	yzs_EvilKing: `恶之帝王`,
-	yzs_EvilKing_info: `主公技：游戏开始时，你扣除1点体力上限，然后所有角色各摸1张牌。<br>
-	每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
+	yzs_EvilKing_info: `主公技：每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
 };
 
 export default translates;

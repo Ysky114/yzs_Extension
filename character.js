@@ -774,6 +774,7 @@ const characters = {
 		skills: ["Calibration_yzs", "TimeBomb_yzs", "TimeMachine_yzs"],
 		names: "咲延",
 		img: "extension/一中杀/image/TimeGuard_yzs.png",
+		BGM: "Time Bomb",
 	},
 
 	LoverW_yzs: {
@@ -1925,6 +1926,7 @@ const characters = {
 		skills: ["yzs_LionHeart","yzs_LittleKing"],
 		names: "雷古勒斯",
 		img: "extension/一中杀/image/yzs_Regulus.png",
+		BGM: "Memento",
 	},
 
 	yzs_Dio: {
@@ -1934,6 +1936,7 @@ const characters = {
 		skills: ["yzs_TheWorld", "yzs_qixi","yzs_EvilKing"],
 		names: "迪奥",
 		img: "extension/一中杀/image/yzs_Dio.png",
+		BGM: "VOODOO KINGDOM",
 		dieAudios: ["ext:一中杀/audio/die/yzs_Dio.mp3"],
 		isZhugong: true,
 	},

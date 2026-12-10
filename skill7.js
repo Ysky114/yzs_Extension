@@ -2906,6 +2906,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			if (result.cards.some(card => !transformedCards.includes(card))) {
 				player.tempBanSkill("yzs_suhun", { player: "phaseUseAfter" });
 			}
+			await player.draw();
 			result = await player
 				.chooseButton([`令 ${get.translation(event.target)} 恢复或失去1点体力`, [[["recover", "回血"], ["loseHp", "扣血"]], "tdnodes"]])
 				.set("filterButton", button => {
@@ -5024,10 +5025,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		async content(event, trigger, player) {
 			const target = event.targets[0];
 			let result = await player.discardPlayerCard(target, "h", 1, true).forResult();
-			game.log(result.bool)
-			for (let card of result.cards) {
-				game.log(card,get.suit(card,target))
-			}
 			if (result?.bool && result.cards?.some?.(card => get.suit(card, target) == "heart")) {
 				if (event.cost_data == "damageBegin2") {
 					trigger.num++;
@@ -5080,6 +5077,188 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	},
 	//迪奥
 	yzs_TheWorld: {
+		// CSS 波纹 + 内联 SVG 径向位移：只折射反色圆内的画面，不旋转游戏场景。
+		Effect(player, source = "yzs_TheWorld") {
+			if (typeof document === "undefined" || !document.body) return;
+			// 三种时停共用视觉层，各自结束只释放自身来源。
+			const sources = new Set([...(_status.yzsTheWorldEffect?.sources || [])].filter(key => _status[key]));
+			sources.add(source);
+			_status.yzsTheWorldEffect?.dispose();
+			if (!document.getElementById("yzs-theworld-css")) {
+				const style = document.createElement("style");
+				style.id = "yzs-theworld-css";
+				style.textContent = `
+.yzs-theworld-fx { position:fixed; inset:0; z-index:99990; pointer-events:none; overflow:hidden; background:none; }
+.yzs-theworld-fx,.yzs-theworld-fx * { box-sizing:border-box; pointer-events:none!important; }
+.yzs-theworld-fx>.tw-layer { position:absolute; inset:0; transform-origin:var(--tw-x) var(--tw-y); }
+.yzs-theworld-fx .tw-still { background:rgba(37,30,55,.07); -webkit-backdrop-filter:grayscale(.7); backdrop-filter:grayscale(.7); animation:yzs-tw-still 1800ms 1400ms both; }
+.yzs-theworld-fx .tw-warp { -webkit-backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6); backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6); animation:yzs-tw-warp 1950ms 650ms both; }
+.yzs-theworld-fx .tw-echo { background:radial-gradient(circle at var(--tw-x) var(--tw-y),#eee1ff0d 0%,#9164e918 42%,transparent 72%); animation:yzs-tw-warp 1700ms 1150ms both; }
+.yzs-theworld-fx .tw-aura { position:absolute; left:var(--tw-x); top:var(--tw-y); width:var(--tw-aura); height:var(--tw-aura); border-radius:50%; background:radial-gradient(ellipse,#fff9c0 0%,#ffe36b99 16%,#ffcb3538 43%,#ffdb1200 70%); animation:yzs-tw-aura 1850ms both; }
+.yzs-theworld-fx .tw-ring { position:absolute; left:var(--tw-x); top:var(--tw-y); width:calc(var(--tw-reach) * 2); height:calc(var(--tw-reach) * 2); border-radius:50%; background:radial-gradient(ellipse,transparent 64%,#f1e9ff0a 65%,#b58aff44 66.3%,#f9f4ffaa 67.2%,#b3f5ff99 68%,#8158b938 69%,transparent 71%); -webkit-mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); animation:yzs-tw-ring 2200ms 720ms both; }
+.yzs-theworld-fx .tw-ring.tw-ring-two { animation-delay:990ms; animation-duration:2450ms; }
+.yzs-theworld-fx .tw-rays { background:repeating-conic-gradient(from 9deg at var(--tw-x) var(--tw-y),transparent 0deg 14deg,#e4cfff25 14.3deg,transparent 15deg 29deg); -webkit-mask-image:radial-gradient(circle at var(--tw-x) var(--tw-y),transparent 2%,#0005 15%,#000 60%); mask-image:radial-gradient(circle at var(--tw-x) var(--tw-y),transparent 2%,#0005 15%,#000 60%); animation:yzs-tw-rays 2200ms 720ms both; }
+.yzs-theworld-fx.tw-frozen .tw-transient { display:none; }
+.yzs-theworld-fx.tw-ending { animation:yzs-tw-end 420ms ease-out forwards; }
+@keyframes yzs-tw-still { from { clip-path:circle(0px at var(--tw-x) var(--tw-y)); } to { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); } }
+@keyframes yzs-tw-warp {
+  0% { clip-path:circle(0px at var(--tw-x) var(--tw-y)); opacity:0; }
+  8% { clip-path:circle(calc(var(--tw-reach) * .03) at var(--tw-x) var(--tw-y)); opacity:1; }
+  34% { clip-path:circle(calc(var(--tw-reach) * .28) at var(--tw-x) var(--tw-y)); }
+  62% { clip-path:circle(calc(var(--tw-reach) * .68) at var(--tw-x) var(--tw-y)); opacity:.95; }
+  82% { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); opacity:.65; }
+  100% { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); opacity:0; }
+}
+@keyframes yzs-tw-ring {
+  0% { transform:translate(-50%,-50%) scale(.005); opacity:0; }
+  8% { opacity:1; }
+  38% { transform:translate(-50%,-50%) scale(.38,.34) rotate(-9deg); opacity:.95; }
+  68% { transform:translate(-50%,-50%) scale(.84,.93) rotate(7deg); opacity:.65; }
+  100% { transform:translate(-50%,-50%) scale(1.55); opacity:0; }
+}
+@keyframes yzs-tw-aura { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 32% { opacity:.9; } 55% { transform:translate(-50%,-50%) scale(1); opacity:1; } 100% { transform:translate(-50%,-50%) scale(1.9); opacity:0; } }
+@keyframes yzs-tw-rays { 0%,100% { opacity:0; transform:scale(1); } 25% { opacity:.6; transform:scale(1.06) rotate(2deg); } 65% { opacity:.25; transform:scale(1) rotate(-1deg); } }
+@keyframes yzs-tw-end { to { opacity:0; } }
+@media(prefers-reduced-motion:reduce) { .yzs-theworld-fx .tw-rays,.yzs-theworld-fx .tw-echo { display:none; } }
+`;
+				document.head.appendChild(style);
+			}
+			const root = document.createElement("div");
+			root.className = "yzs-theworld-fx";
+			root.setAttribute("aria-hidden", "true");
+			for (const name of ["tw-still", "tw-warp", "tw-echo", "tw-rays", "tw-ring", "tw-ring tw-ring-two", "tw-aura"]) {
+				const layer = document.createElement("div");
+				layer.className = name + (name === "tw-still" ? " tw-layer" : " tw-transient" + (/tw-warp|tw-echo|tw-rays/.test(name) ? " tw-layer" : ""));
+				root.appendChild(layer);
+			}
+			document.body.appendChild(root);
+			const locate = () => {
+				const bounds = root.getBoundingClientRect();
+				if (!bounds.width || !bounds.height) return;
+				let rect = player?.node?.avatar?.getBoundingClientRect();
+				if (!rect?.width || !rect.height) rect = player?.getBoundingClientRect?.();
+				const width = root.clientWidth, height = root.clientHeight;
+				const x = rect?.width ? (rect.left + rect.width / 2 - bounds.left) * width / bounds.width : width / 2;
+				const y = rect?.height ? (rect.top + rect.height / 2 - bounds.top) * height / bounds.height : height / 2;
+				root.style.setProperty("--tw-x", x + "px");
+				root.style.setProperty("--tw-y", y + "px");
+				root.style.setProperty("--tw-reach", Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 1.12 + "px");
+				root.style.setProperty("--tw-aura", Math.max(120, (rect?.width || 100) * width / bounds.width * 2.6) + "px");
+			};
+			locate();
+			const warp = root.querySelector(".tw-warp");
+			const ns = "http://www.w3.org/2000/svg";
+			const svg = document.createElementNS(ns, "svg");
+			svg.setAttribute("width", "0");
+			svg.setAttribute("height", "0");
+			svg.style.cssText = "position:absolute;pointer-events:none;overflow:hidden";
+			// R/G 分别编码水平/垂直位移；径向蒙版令圆心不偏移、圆边缘平滑归零。
+			const vector = `<svg xmlns="${ns}" width="256" height="256" viewBox="0 0 256 256"><defs>
+<linearGradient id="x"><stop stop-color="#ff0000"/><stop offset="1" stop-color="#000000"/></linearGradient>
+<linearGradient id="y" x2="0" y2="1"><stop stop-color="#00ff00"/><stop offset="1" stop-color="#000000"/></linearGradient>
+<radialGradient id="a"><stop stop-color="white"/><stop offset=".2" stop-color="#eeeeee"/><stop offset=".5" stop-color="#999999"/><stop offset=".8" stop-color="#222222"/><stop offset="1" stop-color="black"/></radialGradient>
+<mask id="m"><rect width="256" height="256" fill="url(#a)"/></mask></defs>
+<rect width="256" height="256" fill="#808000"/><g mask="url(#m)"><rect width="256" height="256" fill="url(#x)"/><rect width="256" height="256" fill="url(#y)" style="mix-blend-mode:screen"/></g></svg>`;
+			svg.innerHTML = `<defs><filter id="yzs-theworld-lens" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-color="#808000" result="neutral"/><feImage width="1" height="1" preserveAspectRatio="none" result="lens"/>
+<feComposite in="lens" in2="neutral" operator="over"/><feGaussianBlur stdDeviation="2"/>
+<feComponentTransfer><feFuncR type="linear" slope="1" intercept="-0.00196078431372549"/><feFuncG type="linear" slope="1" intercept="-0.00196078431372549"/></feComponentTransfer>
+<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`;
+			const lensFilter = svg.querySelector("filter"), lensImage = svg.querySelector("feImage");
+			const displacement = svg.querySelector("feDisplacementMap"), mapBlur = svg.querySelector("feGaussianBlur");
+			lensImage.setAttribute("href", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(vector));
+			root.appendChild(svg);
+			const lensStyle = 'url("#yzs-theworld-lens") invert(1) hue-rotate(220deg) saturate(1.6)';
+			warp.style.setProperty("backdrop-filter", lensStyle);
+			warp.style.setProperty("-webkit-backdrop-filter", lensStyle);
+			let lensFrame = 0, lastLensFrame = -Infinity;
+			const stopLens = () => {
+				cancelAnimationFrame(lensFrame);
+				lensFrame = 0;
+				displacement.setAttribute("scale", "0");
+				warp.style.removeProperty("backdrop-filter");
+				warp.style.removeProperty("-webkit-backdrop-filter");
+			};
+			const updateLens = now => {
+				// 跟随 CSS 实际圆形裁剪范围，避免帧率/后台计时差异令扭曲跑出反色圆。
+				if (now - lastLensFrame >= 30) {
+					lastLensFrame = now;
+					const computed = getComputedStyle(warp);
+					const match = computed.clipPath.match(/^circle\(([\d.]+)px/);
+					const radius = Math.max(1, Number(match?.[1] || 0) * .94);
+					const x = parseFloat(root.style.getPropertyValue("--tw-x"));
+					const y = parseFloat(root.style.getPropertyValue("--tw-y"));
+					lensImage.setAttribute("x", x - radius);
+					lensImage.setAttribute("y", y - radius);
+					lensImage.setAttribute("width", radius * 2);
+					lensImage.setAttribute("height", radius * 2);
+					mapBlur.setAttribute("stdDeviation", Math.max(1, radius / 100));
+					// 波纹扩大后降低相对折射强度，也避免大位移放大颜色通道的采样台阶。
+					displacement.setAttribute("scale", Math.min(220, radius * 1.05) * (Number(computed.opacity) || 0));
+				}
+				lensFrame = requestAnimationFrame(updateLens);
+			};
+			const resize = () => {
+				locate();
+				lensFilter.setAttribute("x", "0");
+				lensFilter.setAttribute("y", "0");
+				lensFilter.setAttribute("width", root.clientWidth);
+				lensFilter.setAttribute("height", root.clientHeight);
+			};
+			resize();
+			lensFrame = requestAnimationFrame(updateLens);
+			let disposed = false, ending = false;
+			const timers = [];
+			const state = {
+				root,
+				sources,
+				dispose(deferHook = false) {
+					if (disposed) return;
+					disposed = true;
+					timers.forEach(clearTimeout);
+					stopLens();
+					window.removeEventListener("resize", resize);
+					window.removeEventListener("pagehide", onOver);
+					const removeHook = () => {
+						const index = lib.onover.indexOf(onOver);
+						if (index !== -1) lib.onover.splice(index, 1);
+					};
+					// onover 正按下标遍历，延后一拍移除，不能跳过后面的战绩等回调。
+					if (deferHook) setTimeout(removeHook, 0);
+					else removeHook();
+					root.remove();
+					if (_status.yzsTheWorldEffect === state) delete _status.yzsTheWorldEffect;
+				},
+				finish() {
+					if (disposed || ending) return;
+					ending = true;
+					timers.forEach(clearTimeout);
+					stopLens();
+					root.classList.add("tw-ending");
+					timers.push(setTimeout(() => state.dispose(), 450));
+				},
+			};
+			const onOver = () => {
+				if (_status.yzsTheWorldEffect === state) {
+					for (const key of sources) _status[key] = false;
+				}
+				state.dispose(true);
+			};
+			_status.yzsTheWorldEffect = state;
+			window.addEventListener("resize", resize);
+			window.addEventListener("pagehide", onOver, { once: true });
+			lib.onover.push(onOver);
+			timers.push(setTimeout(() => {
+				if (_status.yzsTheWorldEffect === state && [...sources].some(key => _status[key]) && !ending) ui.backgroundMusic?.pause();
+			}, 1500));
+			timers.push(setTimeout(stopLens, 2800));
+			timers.push(setTimeout(() => { root.classList.add("tw-frozen"); }, 3600));
+		},
+		clearEffect(source = "yzs_TheWorld") {
+			const state = _status.yzsTheWorldEffect;
+			if (!state?.sources.delete(source)) return;
+			if (!state.sources.size) state.finish();
+		},
 		group: ["yzs_TheWorld_buff1", "yzs_TheWorld_start","yzs_TheWorld_kill"],
 		subSkill: {
 			buff1: {
@@ -5181,69 +5360,11 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				}, player, audio);
 			} else {
 				let audio = "ext:一中杀/audio/skill/yzs_TheWorld"+Math.ceil(6*Math.random())+".mp3"
-				game.broadcastAll((player,audio) => {
+				game.broadcastAll((player, audio) => {
 					_status.yzs_TheWorld = true;
 					game.yzs_playAudio(audio);
-					setTimeout(function () {
-						ui.backgroundMusic.pause();
-					}, 1500);
 					player.$skill("THE WORLD", "legend", "fire");
-					var imagePath = lib.assetURL + "/extension/一中杀/image/background/timeStop.gif";
-					var duration = 4000;
-
-					var img = game.yzs_createEffectMedia("img");
-					img.src = imagePath;
-
-					// 改进的样式设置
-					img.style.position = "fixed";
-					img.style.left = "0";
-					img.style.top = "0";
-					img.style.width = "100%"; // 改为100%
-					img.style.height = "100%"; // 改为100%
-					img.style.objectFit = "cover";
-
-					// 确保覆盖整个视口
-					img.style.minWidth = "100vw";
-					img.style.minHeight = "100vh";
-
-					// 防止图片被缩放影响
-					img.style.transform = "none";
-
-					img.style.zIndex = "9999";
-					img.style.opacity = 0.5;
-					img.style.pointerEvents = "none"; // 防止点击事件被阻挡
-
-					document.body.appendChild(img);
-
-					// 确保图片在视口最前方
-					img.style.transition = "opacity 1s ease-out";
-
-					setTimeout(function () {
-						img.style.opacity = 0;
-						setTimeout(function () {
-							if (img.parentNode) {
-								img.remove();
-							}
-						}, 1000);
-					}, duration);
-
-					// 其他效果保持不变...
-					document.documentElement.style.transform = "scale(1.2)";
-					document.body.style.filter = "invert(100%)";
-
-					setTimeout(function () {
-						document.body.style.filter = "none";
-						document.documentElement.style.transform = "scale(1)";
-						document.documentElement.style.position = "fixed";
-						document.documentElement.style.top = "0";
-						document.documentElement.style.left = "0";
-					}, 2000);
-
-					document.documentElement.style.filter = "invert(100%)";
-					setTimeout(function () {
-						document.documentElement.style.filter = "none";
-						document.documentElement.style.filter = "grayscale(70%)";
-					}, 3000);
+					lib.skill.yzs_TheWorld.Effect(player);
 				}, player, audio);
 				await new Promise(r => setTimeout(r, 5000))
 				audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(8 * Math.random()) + ".mp3"
@@ -5252,16 +5373,17 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				}, audio);
 				player
 					.when("dieBefore")
-					.filter(() => document.documentElement.style.filter == "grayscale(70%)")
+					.filter(() => _status.yzs_TheWorld)
 					.then((trigger) => {
 						game.broadcastAll(() => {
 							if (!_status.yzs_TheWorld) return;
 							_status.yzs_TheWorld = false;
-							document.documentElement.style.filter = "none";
-							//↑消除之前技能里的黑白等效果
+							lib.skill.yzs_TheWorld.clearEffect();
+							// 清理本技能的 CSS 覆盖层
 							game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
 							//↑播放时停结束的语音
 							setTimeout(() => {
+								if (_status.yzsTheWorldEffect?.sources.size || _status.over) return;
 								var music = lib.config.background_music;
 								if (music && music != "music_off") ui.backgroundMusic.play();
 							}, 2000)
@@ -5364,12 +5486,13 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					game.broadcastAll(() => {
 						if (!_status.yzs_TheWorld) return;
 						_status.yzs_TheWorld = false;
-						document.documentElement.style.filter = "none";
-						//↑消除之前技能里的黑白等效果
+						lib.skill.yzs_TheWorld.clearEffect();
+						// 清理本技能的 CSS 覆盖层
 						game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
 						//↑播放时停结束的语音
 						setTimeout(() => {
-							var music = lib.config.background_music;
+							if (_status.yzsTheWorldEffect?.sources.size || _status.over) return;
+								var music = lib.config.background_music;
 							if (music && music != "music_off") ui.backgroundMusic.play();
 						}, 2000)
 						//↑播放背景音乐
@@ -5421,7 +5544,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				filter(event, player) {
 					if (player.getStorage("yzs_qixi_mark").includes(event.target)) return false;
 					let evt = event.getParent(3);
-					game.log(evt.name);
+				//	game.log(evt.name);
 					return evt?.name =="yzs_qixi"
 				},
 				async content(event, trigger, player) {
@@ -5436,10 +5559,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						player.addMark("yzs_qixi",1,false)
 						game.broadcastAll(function (current) {
 							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/yzs_Dio2.png");
-							if (_status.tempMusic != `ext:一中杀/audio/VOODOO KINGDOM.mp3`) {
-								_status.tempMusic = `ext:一中杀/audio/VOODOO KINGDOM.mp3`;
-								game.yzs_playBackgroundMusic();
-							}
+							_status.tempMusic = `ext:一中杀/audio/VOODOO KINGDOM.mp3`;
+							game.yzs_playBackgroundMusic();
 							game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/yzs_qixi.jpg');
 						}, player)
 					}
@@ -5454,7 +5575,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		filter(event, player) {
 			if (event.player == player) return false;
-			return event.player.isIn() &&lib.filter.targetEnabled({ name: "sha" }, player, event.player) && (player.hasSha() || _status.connectMode && player.countCards("h") > 0);
+			return event.player.isIn() && lib.filter.filterTarget({name:"sha"},player , event.player) && (player.hasSha() || _status.connectMode && player.countCards("h") > 0);
 		},
 		async content(event, trigger, player) {
 			await player.chooseToUse(
@@ -5469,7 +5590,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				if (target != _status.event.sourcex && !ui.selected.targets.includes(_status.event.sourcex)) {
 					return false;
 				}
-				return lib.filter.targetEnabled.apply(this, arguments);
+				return lib.filter.filterTarget.apply(this, arguments);
 			}).set("sourcex", trigger.player);
 		},
 	},
@@ -5565,6 +5686,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		locked: true,
 		forced: true,
 		filter(event, player) {
+			if (!player.isZhu2()) return false;
 			return (event.name != "phase" || game.phaseNumber == 0)
 		},
 		async content(event, trigger, player) {
@@ -5573,9 +5695,10 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				game.yzs_playBackgroundMusic();
 				game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/yzs_EvilKing.jpg');
 			}, player)
+			/*
 			await player.loseMaxHp();
 			let targets = game.filterPlayer();
-			await Promise.all(targets.map((target) => target.draw()));
+			await Promise.all(targets.map((target) => target.draw()));*/
 		},
 	},
 }

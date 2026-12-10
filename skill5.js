@@ -8133,13 +8133,13 @@ const skills = {
 			game.broadcastAll(() => {
 				if (!_status.TheWorld_yzs) return;
 				_status.TheWorld_yzs = false;
-				document.documentElement.style.filter = "none";
-				//↑消除之前技能里的黑白等效果
+				lib.skill.yzs_TheWorld.clearEffect("TheWorld_yzs");
+				// 仅释放本技能的时停特效
 				game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
 				//↑播放时停结束的语音
 				game.delay(3);
 				var music = lib.config.background_music;
-				if (music && music != "music_off") ui.backgroundMusic.play();
+				if (!_status.yzsTheWorldEffect?.sources.size && !_status.over && music && music != "music_off") ui.backgroundMusic.play();
 				//↑播放背景音乐
 			});
 			return false;
@@ -8160,78 +8160,23 @@ const skills = {
 					game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldEnter.mp3");
 					ui.backgroundMusic.pause();
 					player.$skill("THE WORLD", "legend", "thunder");
-					var imagePath = lib.assetURL + "/extension/一中杀/image/background/timeStop.gif";
-					var duration = 4000;
-
-					var img = game.yzs_createEffectMedia("img");
-					img.src = imagePath;
-
-					// 改进的样式设置
-					img.style.position = "fixed";
-					img.style.left = "0";
-					img.style.top = "0";
-					img.style.width = "100%"; // 改为100%
-					img.style.height = "100%"; // 改为100%
-					img.style.objectFit = "cover";
-
-					// 确保覆盖整个视口
-					img.style.minWidth = "100vw";
-					img.style.minHeight = "100vh";
-
-					// 防止图片被缩放影响
-					img.style.transform = "none";
-
-					img.style.zIndex = "9999";
-					img.style.opacity = 0.5;
-					img.style.pointerEvents = "none"; // 防止点击事件被阻挡
-
-					document.body.appendChild(img);
-
-					// 确保图片在视口最前方
-					img.style.transition = "opacity 1s ease-out";
-
-					setTimeout(function () {
-						img.style.opacity = 0;
-						setTimeout(function () {
-							if (img.parentNode) {
-								img.remove();
-							}
-						}, 1000);
-					}, duration);
-
-					// 其他效果保持不变...
-					document.documentElement.style.transform = "scale(1.2)";
-					document.body.style.filter = "invert(100%)";
-
-					setTimeout(function () {
-						document.body.style.filter = "none";
-						document.documentElement.style.transform = "scale(1)";
-						document.documentElement.style.position = "fixed";
-						document.documentElement.style.top = "0";
-						document.documentElement.style.left = "0";
-					}, 2000);
-
-					document.documentElement.style.filter = "invert(100%)";
-					setTimeout(function () {
-						document.documentElement.style.filter = "none";
-						document.documentElement.style.filter = "grayscale(70%)";
-					}, 3000);
+					lib.skill.yzs_TheWorld.Effect(player, "TheWorld_yzs");
 				}, player);
 				await new Promise(r => setTimeout(r, 4000))
 				player
 					.when("dieBefore")
-					.filter(() => document.documentElement.style.filter == "grayscale(70%)")
+					.filter(() => _status.TheWorld_yzs)
 					.then((trigger) => {
 						game.broadcastAll(() => {
 							if (!_status.TheWorld_yzs) return;
 							_status.TheWorld_yzs = false;
-							document.documentElement.style.filter = "none";
-							//↑消除之前技能里的黑白等效果
+							lib.skill.yzs_TheWorld.clearEffect("TheWorld_yzs");
+							// 仅释放本技能的时停特效
 							game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
 							//↑播放时停结束的语音
 							game.delay(3);
 							var music = lib.config.background_music;
-							if (music && music != "music_off") ui.backgroundMusic.play();
+							if (!_status.yzsTheWorldEffect?.sources.size && !_status.over && music && music != "music_off") ui.backgroundMusic.play();
 							//↑播放背景音乐
 						});
 					});
@@ -8285,13 +8230,13 @@ const skills = {
 					game.broadcastAll(() => {
 						if (!_status.TheWorld_yzs) return;
 						_status.TheWorld_yzs = false;
-						document.documentElement.style.filter = "none";
-						//↑消除之前技能里的黑白等效果
+						lib.skill.yzs_TheWorld.clearEffect("TheWorld_yzs");
+						// 仅释放本技能的时停特效
 						game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
 						//↑播放时停结束的语音
 						game.delay(3);
 						var music = lib.config.background_music;
-						if (music && music != "music_off") ui.backgroundMusic.play();
+						if (!_status.yzsTheWorldEffect?.sources.size && !_status.over && music && music != "music_off") ui.backgroundMusic.play();
 						//↑播放背景音乐
 					});
 					player.clearMark("TheWorld_yzs_sub", false);

@@ -245,8 +245,8 @@ const dynamicTranslates = {
 	},
 	duyideyuanman_yzs(player) {
 		let x = player.countMark("duyideyuanman_yzs") + 1;
-		if (x == 5) return `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>激情5：移去“星环”内全部牌，本次结算中移去行星牌效果数字+1，结算后获得2张<font color="#f9e99e">【盈月】</font>并重置X为1。`
-		return `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>激情${x}：获得1张<font color="#f9e99e">【盈月】</font>。`
+		if (x == 5) return `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>${get.poptip("RE_FC")}：激情5（初始为1，使用${get.poptip("RE_Mystic")}时+1，至多为5）：移去“星环”内全部牌，本次结算中移去行星牌效果数字+1，结算后获得2张<font color="#f9e99e">【盈月】</font>并重置X为1。`
+		return `锁定技：你使用牌时获得1点${get.poptip("Passion_yzs")}。<br>${get.poptip("RE_FC")}：激情${x}（初始为1，使用${get.poptip("RE_Mystic")}时+1，至多为5）：获得1张<font color="#f9e99e">【盈月】</font>。`
 	},
 	WeatherReport_yzs(player) {
 		let str = `转换技：`;

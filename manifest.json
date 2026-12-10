@@ -1,6 +1,6 @@
 {
-  "version": "0.99.6.6",
-  "update": "0.99.6.6",
+  "version": "0.99.6.7",
+  "update": "0.99.6.7",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -743,10 +743,10 @@
     "audio/雨爱.mp3": "dd0902a361b41b31649b033bfc5d6bb327496f7b",
     "audio/霹靂.mp3": "f3fe69877b0d87b0977a0cdea1c3206a1982c599",
     "card.js": "0891d6bcf87b3a67291338d651c389cbbbeec2bb",
-    "character.js": "c7cf91c7d694119b4ad9cb1ff54a48d811b279e6",
-    "dynamicTranslate.js": "60b45383bc2bb075241f530e1c526fd825dbbc34",
+    "character.js": "7bd3d7255b7dae83bbc6f0221bb157baf90fcbf6",
+    "dynamicTranslate.js": "8a0c6a00aac04cff3705871147fa9d53aabf8380",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "1e2dfa8fe53bae0a2c0d1ce9828a0edcfd1d5d4b",
+    "extension.js": "79ad3a81b50fbe3e47c943226d1a6771ad63cb69",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
     "func/records.js": "9b71c27b014015b0319ebbc57fd6d514380b7b40",
@@ -1165,15 +1165,15 @@
     "info.json": "3ff39878a4eced961f4b20a11c2de8651ea5c8b2",
     "LICENSE": "8624bcdae55baeef00cd11d5dfcfa60f68710a02",
     "README.md": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
-    "skill.js": "7ee43d37dee328e7393f0ff9d541b0d94b3f1706",
+    "skill.js": "f8e7dfa918ef1068c808a9a0ec97d509c465e839",
     "skill1.js": "815cea3a8d6a587d803197a997edd29509c746a5",
     "skill2.js": "002c94624190aa237271d46843e649916780f2a9",
     "skill3.js": "6186821e06a936e8791708354fdb1124babd6099",
     "skill4.js": "eb012032b330f37ce12b705f048196bc7b4463da",
-    "skill5.js": "a801aa9884b3b48e50ce6e1d2d5fca8b1f1b858e",
+    "skill5.js": "1ef6c23a23af4cd57d8d7d99511b5d04a1f18c36",
     "skill6.js": "007364fb5375d330de5d4fa942ffbd66d99e1e9a",
-    "skill7.js": "c325214a56b39b9530828b22ee8077c826f156ed",
-    "translate.js": "99c2d9fc31ac13151009273fddc1d08146d8c1c1",
+    "skill7.js": "8938002d10eaa0ec5cf1c792b34672a20b007fe0",
+    "translate.js": "29f420d9ba437f85f2fbd4923dc71cf6dd6244c3",
     "update.js": "be50e83284bedd6bd563691225f59c09867e3955"
   }
 }
