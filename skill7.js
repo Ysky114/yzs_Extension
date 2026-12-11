@@ -4496,7 +4496,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			player.addTempSkill("yzs_SpeartheGungnir_used");
 			player.addMark("yzs_SpeartheGungnir_used", 1, false);
 			player.syncSkills();
-			player.playEffectOL(lib.skill.yzs_SpeartheGungnir.Effect, ...targets);
+			player.playEffectOL(lib.skill.yzs_SpeartheGungnir.Effect, ...event.targets);
 			await event.trigger("yzs_SpeartheGungnirBegin1");
 			if (!player.isIn()) return;
 			await player.recast(event.cards);
@@ -5088,11 +5088,11 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				const style = document.createElement("style");
 				style.id = "yzs-theworld-css";
 				style.textContent = `
-.yzs-theworld-fx { position:fixed; inset:0; z-index:99990; pointer-events:none; overflow:hidden; background:none; }
+.yzs-theworld-fx { position:fixed; inset:0; z-index:99990; pointer-events:none; overflow:hidden; background:none; transform:none; filter:none; transition:none; zoom:1; }
 .yzs-theworld-fx,.yzs-theworld-fx * { box-sizing:border-box; pointer-events:none!important; }
 .yzs-theworld-fx>.tw-layer { position:absolute; inset:0; transform-origin:var(--tw-x) var(--tw-y); }
 .yzs-theworld-fx .tw-still { background:rgba(37,30,55,.07); -webkit-backdrop-filter:grayscale(.7); backdrop-filter:grayscale(.7); animation:yzs-tw-still 1800ms 1400ms both; }
-.yzs-theworld-fx .tw-warp { -webkit-backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6); backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6); animation:yzs-tw-warp 1950ms 650ms both; }
+.yzs-theworld-fx .tw-warp { -webkit-backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62); backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62); animation:yzs-tw-warp 1950ms 650ms both; }
 .yzs-theworld-fx .tw-echo { background:radial-gradient(circle at var(--tw-x) var(--tw-y),#eee1ff0d 0%,#9164e918 42%,transparent 72%); animation:yzs-tw-warp 1700ms 1150ms both; }
 .yzs-theworld-fx .tw-aura { position:absolute; left:var(--tw-x); top:var(--tw-y); width:var(--tw-aura); height:var(--tw-aura); border-radius:50%; background:radial-gradient(ellipse,#fff9c0 0%,#ffe36b99 16%,#ffcb3538 43%,#ffdb1200 70%); animation:yzs-tw-aura 1850ms both; }
 .yzs-theworld-fx .tw-ring { position:absolute; left:var(--tw-x); top:var(--tw-y); width:calc(var(--tw-reach) * 2); height:calc(var(--tw-reach) * 2); border-radius:50%; background:radial-gradient(ellipse,transparent 64%,#f1e9ff0a 65%,#b58aff44 66.3%,#f9f4ffaa 67.2%,#b3f5ff99 68%,#8158b938 69%,transparent 71%); -webkit-mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); animation:yzs-tw-ring 2200ms 720ms both; }
@@ -5131,7 +5131,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				layer.className = name + (name === "tw-still" ? " tw-layer" : " tw-transient" + (/tw-warp|tw-echo|tw-rays/.test(name) ? " tw-layer" : ""));
 				root.appendChild(layer);
 			}
-			document.body.appendChild(root);
+			// Native game zoom transforms body; keep SVG backdrop sampling in viewport space.
+			// A transformed ancestor causes clipped/mirrored tiles in Chromium/WebView.
+			document.documentElement.appendChild(root);
 			const locate = () => {
 				const bounds = root.getBoundingClientRect();
 				if (!bounds.width || !bounds.height) return;
@@ -5168,7 +5170,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			const displacement = svg.querySelector("feDisplacementMap"), mapBlur = svg.querySelector("feGaussianBlur");
 			lensImage.setAttribute("href", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(vector));
 			root.appendChild(svg);
-			const lensStyle = 'url("#yzs-theworld-lens") invert(1) hue-rotate(220deg) saturate(1.6)';
+			// Cap inverted brightness: the default dark background must not become a white screen.
+			// Keep the CSS fallback and SVG lens color chains identical.
+			const lensStyle = 'url("#yzs-theworld-lens") invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62)';
 			warp.style.setProperty("backdrop-filter", lensStyle);
 			warp.style.setProperty("-webkit-backdrop-filter", lensStyle);
 			let lensFrame = 0, lastLensFrame = -Infinity;
@@ -5358,6 +5362,12 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				game.broadcastAll((player, audio) => {
 					game.yzs_playAudio(audio);
 				}, player, audio);
+				setTimeout(() => {
+					audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(3 * Math.random()) + ".mp3"
+					game.broadcastAll((audio) => {
+						game.yzs_playAudio(audio);
+					}, audio);
+				}, 1500)
 			} else {
 				let audio = "ext:一中杀/audio/skill/yzs_TheWorld"+Math.ceil(6*Math.random())+".mp3"
 				game.broadcastAll((player, audio) => {

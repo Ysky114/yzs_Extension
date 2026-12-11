@@ -4840,11 +4840,6 @@ const skills = {
 	//鹤元海
 	qigong_yzs: {
 		group: ["qigong_yzs_gain"],
-		marktext: "气",
-		intro: {
-			content: "mark",
-			name: "气",
-		},
 		subSkill: {
 			backup: {
 				"skill_id": "qigong_yzs_backup",
@@ -4861,34 +4856,34 @@ const skills = {
 					player: ["useCard", "respond"],
 				},
 				filter(event, player) {
-					return get.color(event.card) == "red" && player.countMark("qigong_yzs") < 3;
+					return get.color(event.card) == "red" && player.countMark("yzs_PP") < player.yzs_getPPLimit();
 				},
 				async content(event, trigger, player) {
-					player.addMark("qigong_yzs");
+					player.yzs_addPP();
 				}
 			}
 		},
 		enable: "phaseUse",
 		filter(event, player) {
-			return player.countMark("qigong_yzs") > 0;
+			return player.countMark("yzs_PP") > 0;
 		},
 		chooseButton: {
 			dialog(event,player) {
 				let dialog = ui.create.dialog("气功：请选择一项", "hidden");
 				for (let i = 1; i <= 2; i++) {
 					dialog.add([
-						[[i, "移去" + i + "个“气”标记，摸" + i + "张牌"]],
+						[[i, "消耗" + i + "点蓄能，摸" + i + "张牌"]],
 						"textbutton",
 					]);
 				}
 				dialog.add([
-					[[3, "移去3个“气”标记，摸3张牌，然后可以将1张手牌当做【酒】使用"]],
+					[[3, "消耗3点蓄能，摸3张牌，然后可以将1张手牌当做【酒】使用"]],
 					"textbutton",
 				]);
 				return dialog;
 			},
 			filter(button, player) {
-				return player.countMark("qigong_yzs") >= button.link;
+				return player.countMark("yzs_PP") >= button.link;
 			},
 			check(button) {
 				if (button.link == "3") return 2;
@@ -4902,7 +4897,7 @@ const skills = {
 					selectCard: -1,
 					async content(event, trigger, player) {
 						const effect = lib.skill.qigong_yzs_backup.effect;
-						player.removeMark("qigong_yzs", effect);
+						player.yzs_removePP(effect);
 						await player.draw(effect);
 						if (effect > 2 && player.canUse({ name: "jiu" }, player)) {
 							let result = await player.chooseCard('h', "气功", '你可以将1张手牌当做【酒】使用', function (card, player) {
@@ -4928,12 +4923,12 @@ const skills = {
 			prompt(links, player) {
 				const effect = links[0],
 					str = "###气功###";
-				return str + '<div class="text center">' + "移去" + effect + "个“气”标记，摸" + effect + "张牌" + effect > 2 ? "，然后可以将1张手牌当做【酒】使用" : "" + "</div>";
+				return str + '<div class="text center">' + "消耗" + effect + "点蓄能，摸" + effect + "张牌" + (effect > 2 ? "，然后可以将1张手牌当做【酒】使用" : "") + "</div>";
 			},
 		},
 		ai: {
 			order(item, player) {
-				if (player.countMark("qigong_yzs")<3) return 0;
+				if (player.countMark("yzs_PP")<3) return 0;
 				if (!player.countCards("h", { color: "red" })) return 0;
 				return 6;
 			},
@@ -4952,7 +4947,7 @@ const skills = {
 			global: ["chooseToRespondBegin", "chooseToUseBegin"],
 		},
 		filter(event, player) {
-			if (!player.countMark("qigong_yzs")) return false;
+			if (!player.countMark("yzs_PP")) return false;
 			if (event.responded) {
 				return false;
 			}
@@ -4968,7 +4963,7 @@ const skills = {
 			return get.attitude(player, event.player) > 1;
 		},
 		async content(event, trigger, player) {
-			player.removeMark("qigong_yzs");
+			player.yzs_removePP();
 			player.playEffectOL(lib.skill.yinyangyu_yzs.Effect);
 			let result = await trigger.player.judge().forResult();
 			if (result.color == "red") {
@@ -4977,7 +4972,7 @@ const skills = {
 				trigger.result = { bool: true, card: { name: "shan", isCard: true } };
 				return;
 			}
-			while (player.countMark("qigong_yzs") > 0) {
+			while (player.countMark("yzs_PP") > 0) {
 				let result2 = await player.chooseBool("是否再次对" + get.translation(trigger.player) + "发动【八卦】？")
 					.set("ai", () => {
 						return _status.event.bool;
@@ -4993,7 +4988,7 @@ const skills = {
 					.set("target", trigger.player)
 					.forResult();
 				if (!result2.bool) return;
-				player.removeMark("qigong_yzs");
+				player.yzs_removePP();
 				player.playEffectOL(lib.skill.yinyangyu_yzs.Effect);
 				game.trySkillAudio("bagua_skill");
 				result = await trigger.player.judge().forResult();

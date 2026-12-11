@@ -5018,101 +5018,111 @@ const skills = {
 	MasterSpark_yzs: {
 		nobracket: true,
 		audio: "ext:一中杀/audio/skill:3",
-		mod: {
-			targetInRange: function (card) {
-				if (card.storage?.MasterSpark_yzs) {
-					return true;
-				}
-			},
-			cardUsable(card, player, num) {
-				if (card.storage?.MasterSpark_yzs) {
-					return Infinity
-				}
-			},
-		},
 		enable: ["chooseToUse", "chooseToRespond"],
 		prompt: "♠无次数限制；♣无距离限制； ♦不可响应；♥伤害+1。",
+		getMaterials(player, event) {
+			return player.getCards("h", card => {
+				const enabled = game.checkMod(card, player, "unchanged", "cardEnabled2", player);
+				return (enabled === "unchanged" || !!enabled) && lib.filter.cardRespondable(card, player, event);
+			});
+		},
+		getCard(cards, nature, player) {
+			const suits = new Set(cards.map(card => get.suit(card, player)));
+			return {
+				name: "sha", nature, isCard: true,
+				storage: { MasterSpark_yzs: {
+					spade: suits.has("spade"), club: suits.has("club"),
+					diamond: suits.has("diamond"), heart: suits.has("heart"),
+				} },
+			};
+		},
 		filter(event, player) {
-			if (!player.countCards("h", {name:"sha"})) return false;
-			for (var i = 0; i < lib.inpile.length; i++) {
-				var name = lib.inpile[i];
-				if (name == 'sha') {
-					if (event.filterCard({ name: name, storage: { MasterSpark_yzs: true } }, player, event)) return true;
-					for (var j of lib.inpile_nature) {
-						if (event.filterCard({ name: name, nature: j, storage: { MasterSpark_yzs: true } }, player, event)) return false;
-					}
-				}
-			}
-			return false;
+			if (event.responded) return false;
+			const cards = lib.skill.MasterSpark_yzs.getMaterials(player, event);
+			if (!cards.some(card => get.name(card, player) == "sha")) return false;
+			return [undefined, ...lib.inpile_nature].some(nature =>
+				event.filterCard(lib.skill.MasterSpark_yzs.getCard(cards, nature, player), player, event)
+			);
 		},
-		check(card) {
-			return 7 - get.value(card);
+		chooseButton: {
+			dialog(event, player) {
+				const list = [["基本", "", "sha"], ...lib.inpile_nature.map(nature => ["基本", "", "sha", nature])];
+				return ui.create.dialog(get.translation("MasterSpark_yzs"), [list, "vcard"], "hidden");
+			},
+			filter(button, player) {
+				const event = get.event().getParent();
+				const cards = lib.skill.MasterSpark_yzs.getMaterials(player, event);
+				return cards.some(card => get.name(card, player) == "sha") &&
+					event.filterCard(lib.skill.MasterSpark_yzs.getCard(cards, button.link[3], player), player, event);
+			},
+			check(button) {
+				const event = get.event().getParent(), player = get.player();
+				if (event.name == "chooseToRespond") return button.link[3] ? 1 : 2;
+				return player.getUseValue(lib.skill.MasterSpark_yzs.getCard(
+					lib.skill.MasterSpark_yzs.getMaterials(player, event), button.link[3], player
+				));
+			},
+			backup(links) {
+				return {
+					audio: "MasterSpark_yzs",
+					nature: links[0][3],
+					position: "h",
+					selectCard: [1, Infinity],
+					complexCard: true,
+					complexSelect: true,
+					filterCard(card, player) {
+						return get.name(card, player) == "sha" || ui.selected.cards.some(item => get.name(item, player) == "sha");
+					},
+					filterOk() {
+						return ui.selected.cards.some(card => get.name(card, get.player()) == "sha");
+					},
+					viewAs(cards, player) {
+						// Read the serialized backup field instead of closing over the local button result.
+						return lib.skill.MasterSpark_yzs.getCard(cards, lib.skill.MasterSpark_yzs_backup.nature, player);
+					},
+					check(card) {
+						const player = get.player(), cards = ui.selected.cards;
+						if (!cards.length) return 8 - get.value(card, player);
+						const suit = get.suit(card, player);
+						if (cards.some(item => get.suit(item, player) == suit)) return 0;
+						const event = get.event(), nature = lib.skill.MasterSpark_yzs_backup.nature;
+						const filter = event._backup?.filterCard;
+						const before = lib.skill.MasterSpark_yzs.getCard(cards, nature, player);
+						const after = lib.skill.MasterSpark_yzs.getCard([...cards, card], nature, player);
+						if (filter && !filter(before, player, event) && filter(after, player, event)) return 9 - get.value(card, player);
+						if (event.name == "chooseToUse" && !player.hasUseTarget(before) && player.hasUseTarget(after)) return 9 - get.value(card, player);
+						return (suit == "heart" ? 4 : suit == "diamond" ? 3 : 0) - get.value(card, player);
+					},
+					async precontent(event, trigger, player) {
+						// The chosen card carries the suit flags to the host; no local selection/history lookup.
+						const suits = event.result.card.storage.MasterSpark_yzs;
+						const args = event.result._apply_args ??= {};
+						if (suits.spade) args.addCount = false;
+						if (suits.heart) args.baseDamage = (args.baseDamage ?? get.info(event.result.card, false).baseDamage ?? 1) + 1;
+						if (suits.diamond) args.directHit = [...new Set([...(args.directHit || []), ...game.players])];
+					},
+				};
+			},
+			prompt(links) {
+				return "将包含【杀】在内的任意张手牌当作" + get.translation({ name: "sha", nature: links[0][3] }) + "使用或打出。" + lib.skill.MasterSpark_yzs.prompt;
+			},
 		},
-		position: "h",
-		filterCard(card, player) {
-			if (!ui.selected.cards.length) {
-				return get.name(card) == "sha"
-			}
-			return true;
+		mod: {
+			targetInRange(card) {
+				if (card.name == "sha" && card.storage?.MasterSpark_yzs?.club) return true;
+			},
+			cardUsable(card) {
+				if (card.name == "sha" && card.storage?.MasterSpark_yzs?.spade) return Infinity;
+			},
 		},
-		selectCard: [1, Infinity],
-		selectTarget: 1,
-		filterTarget: function (card, player, target) {
-			if (typeof player.getStat("card")["sha"] === "number" && player.getStat("card")["sha"] > 0) {
-				let has_spade = false;
-				for (let card1 of ui.selected.cards) {
-					if (card1.suit == "spade") has_spade = true;
-				}
-				if (!has_spade) return false;
-			}
-			if (ui.selected.cards.length) {
-				for (let card1 of ui.selected.cards) {
-					if (card1.suit == "club") return player.canUse({ name: "sha", isCard: true, storage: { MasterSpark_yzs: true } }, target, false)
-				}
-			}
-			return player.canUse({ name: "sha", isCard: true }, target, true)
+		ai: {
+			order: 3,
+			respondSha: true,
+			skillTagFilter(player) {
+				return player.countCards("h", card => get.name(card, player) == "sha") > 0;
+			},
+			result: { player: 1 },
 		},
-		complexCard: true,
-		complexSelect: true,
-		complexTarget: true,
-		discard: false,
-		lose: false,
-		delay: false,
-		async content(event, trigger, player) {
-			var list = [];
-			for (var i = 0; i < lib.inpile.length; i++) {
-				var name = lib.inpile[i];
-				if (name == 'sha') {
-					if (player.hasUseTarget({
-						name: name,
-						storage: { MasterSpark_yzs: true }
-					})) list.push(['基本', '', 'sha']);
-					for (var j of lib.inpile_nature) {
-						if (player.hasUseTarget({
-							name: name,
-							storage: { MasterSpark_yzs: true }
-						})) list.push(['基本', '', 'sha', j]);
-					}
-				}
-			}
-			let result = await player.chooseButton(["极限火花", [list, "vcard"]])
-				.set("forced", true)
-				.forResult();
-			if (!result.bool) return
-			let has_spade = false;
-			game.trySkillAudio("bagua_skill");
-		//	game.trySkillAudio("MasterSpark_yzs");
-			let next = player.useCard({ name: "sha", isCard: true, nature: result.links[0][3], storage: { MasterSpark_yzs: true } }, event.cards, event.target);
-			for (let card of event.cards) {
-				if (get.suit(card) == "spade") has_spade = true;
-				if (get.suit(card) == "heart") next.baseDamage = 2;
-				if (get.suit(card) == "diamond") {
-					next.directHit = [event.target];
-				}
-			}
-			if (has_spade) next.addCount = false;
-			await next;
-		}
 	},
 	StardustReverie_yzs: {
 		usable:1,

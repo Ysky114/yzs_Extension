@@ -9383,7 +9383,7 @@ const skills = {
 			const targets = trigger.targets.filter(target => target.hasSkill("jiejie_yzs"));
 			player.line(targets);
 			for (const target of targets) {
-				target.removeSkill("jiejie_yzs")
+				if(target!=player)target.removeSkill("jiejie_yzs")
 				//await player.discardPlayerCard(target, 'he')
 			}
 		},

@@ -619,6 +619,7 @@ const characters = {
 		skills: ["qigong_yzs", "taiji_yzs", "chongxu_yzs"],
 		names: "鹤元海",
 		img: "extension/一中杀/image/QiGongMaster_yzs.png",
+		yzs_PP: 3,
 	},
 
 	yinBochen_yzs: {

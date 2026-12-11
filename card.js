@@ -438,8 +438,13 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 										return list;
 									});
 								})
+								.set("damageSource", player)
+								.set("damageTotal", event.num - 1)
 								.set("ai", (target) => {
-									return get.damageEffect(target, player, player, "fire");
+									const event = get.event();
+									const assigned = event.damage.flatMap(([current, amount]) => Array(amount).fill(current));
+									const plan = lib.card.kuangchangbaozha_yzs.ai.damagePlan(event.damageSource, event.player, event.damageTotal, assigned);
+									return plan.targets.includes(target) ? 1 : 0;
 								})
 								.forResult()
 							if (!target.bool) break
@@ -477,44 +482,79 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 					}
 				},
 				ai: {
-					order(item, player) {
-						let num = 0;
-						if (typeof item === "object") {
-							num = player.countCards("h", c => item != c && (get.type(c) == "trick" || get.type(c) == "delay"))
-						}
-						num = player.countCards("h", c => (get.type(c) == "trick" || get.type(c) == "delay"))
-						if (num == 1) return -1;
-						if (num > 1) {
-							return 1.5 * Math.min(3, num) + 2 - num;
-						}
-						return 2;
+					getTricks(card, player) {
+						// get.effect 会把实体牌包装为 VCard；使用的本牌及转化材料均已离开手牌。
+						const materials = card?.cards || [];
+						return player.getCards("h", current => current !== card && !materials.includes(current) && get.type2(current) == "trick");
 					},
-					wuxie(target, card, player, viewer) {
-						if (target.countCards("h") * Math.max(target.hp, 5) > 6) {
-							return 0;
-						}
+					cardCost(card, player) {
+						// 多张矿场爆炸不能互相调用动态 value，否则会无限递归。
+						if (get.name(card, player) == "kuangchangbaozha_yzs") return 2;
+						return Math.max(0, get.value(card, player));
+					},
+					damagePlan(source, player, total, assigned = []) {
+						const targets = game.filterPlayer(target => target !== player && !target.hasSkill("hidden_yzs"));
+						const effects = new Map(targets.map(target => [target, get.damageEffect(target, source, player, "fire")]));
+						const selfEffect = get.damageEffect(player, player, player, "fire");
+						const best = { score: -Infinity, targets: [] };
+						// X 至多为 3，穷举至多两点的分配，并计入集中伤害产生的反伤。
+						const search = list => {
+							if (list.length < total) {
+								for (const target of targets) search([...list, target]);
+								return;
+							}
+							const unique = new Set(list);
+							const backlash = total - unique.size;
+							let score = list.reduce((sum, target) => sum + (effects.get(target) || 0), 0) + backlash * selfEffect;
+							if (backlash > 0 && selfEffect < 0 && player.hp + (player.hujia || 0) <= backlash) score -= 20;
+							if (score > best.score) {
+								best.score = score;
+								best.targets = list.slice(assigned.length);
+							}
+						};
+						search(assigned.slice());
+						return best;
+					},
+					getUseScore(card, source, target = source) {
+						const ai = lib.card.kuangchangbaozha_yzs.ai;
+						const tricks = ai.getTricks(card, target);
+						const materials = new Set([card, ...(card?.cards || [])]);
+						const used = target === source ? target.getCards("h", current => materials.has(current)) : [];
+						const cost = [...tricks, ...used].reduce((sum, current) => sum + ai.cardCost(current, target), 0);
+						if (!tricks.length) return get.recoverEffect(target, source, target) - cost;
+						// 仅弃一张锦囊没有伤害收益，不主动使用。
+						if (tricks.length == 1) return -Math.max(1, cost);
+						const plan = ai.damagePlan(source, target, Math.min(3, tricks.length) - 1);
+						return Number.isFinite(plan.score) ? plan.score - cost : -Math.max(1, cost);
+					},
+					order(card, player) {
+						const ai = lib.card.kuangchangbaozha_yzs.ai;
+						if (ai.getUseScore(card, player) <= 0) return -1;
+						const num = ai.getTricks(card, player).length;
+						if (!num) return player.hp <= 1 ? 10 : 2;
+						// 超过三张不会增加伤害，先使用其他有收益的锦囊再重新评估。
+						if (num > 3) return 0.5;
+						return num == 3 ? 8 : 4;
 					},
 					basic: {
 						useful: 0.6,
 						value(card, player) {
-							let num = player.countCards("h", c => card != c && (get.type(c) == "trick" || get.type(c) == "delay"))
-							if (num == 1) return -2;
-							if (num > 1) {
-								return 1.5 * Math.min(3, num) + 2 - num;
-							}
-							return 2;
+							const score = lib.card.kuangchangbaozha_yzs.ai.getUseScore(card, player);
+							return Math.max(0.2, Math.min(9, 2 + score / 2));
 						},
 					},
 					result: {
+						// 子效果已通过原生 damageEffect/recoverEffect 计入血量、技能及态度。
+						ignoreStatus: true,
 						target(player, target, card) {
-							let num = player.countCards("h", c => card != c && (get.type(c) == "trick" || get.type(c) == "delay"))
-							if (num == 1) return -1;
-							if (num > 1) {
-								return 1.5 * Math.min(3, num) + 2 - num;
-							}
-							return 2;
-						}
+							return lib.card.kuangchangbaozha_yzs.ai.getUseScore(card, player, target) / Math.max(1, get.attitude(target, target));
+						},
 					},
+					canLink() {
+						// 火伤收益在分配目标处计算，不能再从此牌的自身目标重复传导。
+						return false;
+					},
+					// 其他技能也会读取这些标签判定牌的类别，保留原有分类。
 					tag: {
 						recover: 1,
 						fireDamage: 1,
