@@ -102,17 +102,10 @@ const skills = {
 			await players[0].damage(players[1])
 			let result2 = await players[0].chooseBool(`是否扣置自己全部手牌至本回合结束？`)
 				.set("ai", () => {
-					return _status.event.bool;
+					const player = get.player();
+					if (player === _status.currentPhase || player.hp <= 1 || player.hasShan()) return false;
+					return player.countCards("h") > 0 && !player.hasCard(card => ["tao", "jiu", "wuxie"].includes(get.name(card, player)), "h");
 				})
-				.set(
-					"bool",
-					(function () {
-						const player = get.event().player;
-						if (!player.countCards("h", card => card.number >= 10)) return true;
-						if (!player.countCards("h", { name: "shan" })) return true;
-						return false;
-					})()
-				)
 				.forResult();
 			if (!result2.bool) return;
 			let cards = players[0].getCards("h");
@@ -126,17 +119,11 @@ const skills = {
 			threaten: 1.2,
 			result: {
 				player(player, target) {
-					let v = 0;
-					let cards = player.getCards("h");
-					cards.map(card => {
-						if (typeof card.number == "number");
-						v += Math.sqrt(Math.max(card.number - 9, 0));
-					})
-					return v;
-				},
-				target(player, target) {
-					if (target.countCards("h") <= 3) return get.damageEffect(target, player, target);
-					return get.effect(target, { name: "guohe" }, player, target);
+					const best = Math.max(0, ...player.getCards("h").map(card => (get.number(card, player) || 0) - Math.max(0, get.value(card, player) - 5) / 2));
+					const chance = Math.pow(Math.max(0, best - 0.5) / 13, Math.min(4, target.countCards("h")));
+					const win = get.damageEffect(target, player, player);
+					const lose = get.damageEffect(player, target, player);
+					return (chance * win + (1 - chance) * lose) / 5;
 				}
 			}
 		}
@@ -207,19 +194,7 @@ const skills = {
 				let result = await player.chooseButton(["加护", [nameList, "vcard"]])
 					.set("forced", true)
 					.set("selectButton", [1, num])
-					.set("ai", button => {
-						const player = get.player();
-						if (button.link[2] == "jianshu_yzs") {
-							return 5
-						} else if (button.link[2] == "jilei_yzs") {
-							return 4
-						} else if (button.link[2] == "wenzhong_yzs") {
-							return 6;
-						} else if (button.link[2] == "businiao_yzs") {
-							if (player.maxHp < 4) return 0;
-							return 4.4
-						} else return 114;
-					})
+					.set("ai", lib.skill.jiahu_yzs.giveScore)
 					.set("prompt", "选择你要给出或移除的“加护”")
 					.forResult();
 				if (!result.bool) return;
@@ -234,9 +209,14 @@ const skills = {
 					.set("filterTarget", (card, player, target) => {
 						return !(target.hasSkill("hidden_yzs")) && target != player;
 					})
+					.set("blessings", skills)
 					.set("ai", target => {
-						const player = get.player();
-						return get.attitude(player, target)
+						const { player, blessings } = get.event();
+						const att = get.attitude(player, target);
+						if (att <= 0) return 0;
+						if (blessings.includes("businiao_yzs")) return att + 5 / Math.max(1, target.hp);
+						if (blessings.includes("wenzhong_yzs")) return att + (target.isTurnedOver() ? 0 : 2);
+						return att + Math.min(target.countCards("h"), 5) * 0.5;
 					})
 					.forResult()
 				if (!target.bool) {
@@ -248,6 +228,17 @@ const skills = {
 				await player.removeSkill(skills);
 				await target.addSkill(skills);
 				player.$give(vcards, target);
+			}
+		},
+		giveScore(button) {
+			if (ui.selected.buttons.length) return 0; // 分次赠予，便于给不同队友。
+			const player = get.player();
+			const names = { 剑术: "jianshu_yzs", 疾雷: "jilei_yzs", 稳重: "wenzhong_yzs", 不死鸟: "businiao_yzs" };
+			switch (Array.isArray(button.link) ? button.link[2] : names[button.link]) {
+				case "businiao_yzs": return player.hp <= 2 ? 0.1 : 1;
+				case "jianshu_yzs": return player.hasSha() ? 2 : 6;
+				case "jilei_yzs": return game.hasPlayer(cur => get.attitude(player, cur) < 0 && player.inRange(cur)) ? 5 : 2;
+				default: return player.needsToDiscard() ? 1.5 : 3;
 			}
 		},
 		chooseButtonx(player, list) {
@@ -267,7 +258,7 @@ const skills = {
 						return node;
 					}]
 				], true)
-				.set("ai", () => 1 + Math.random());
+				.set("ai", lib.skill.jiahu_yzs.giveScore);
 		},
 	},
 	jianshu_yzs: {
@@ -386,6 +377,15 @@ const skills = {
 			use: {
 				locked: true,
 				name: "圣谕",
+				ai: {
+					order: 8,
+					respondSha: true,
+					respondShan: true,
+					skillTagFilter(player, tag) {
+						return player.getExpansions("shengyu_yzs").some(card => card.name == (tag == "respondSha" ? "sha" : "shan"));
+					},
+					result: { player: 1 },
+				},
 				enable: ["chooseToUse"],
 				hiddenCard(player, name) {
 					if (name != "shan" && name != "wuxie") return false;
@@ -420,10 +420,7 @@ const skills = {
 						return evt.filterCard(button.link, player, evt);
 					},
 					check(button) {
-						const card = button.link,
-							player = get.player();
-						if (card.hasGaintag("shengyu_yzs")) return player.getUseValue(card);
-						return 7-get.value(card,player)
+						return Math.max(0.1, 10 - get.value(button.link, get.player()));
 					},
 					backup(links, player) {
 						return {
@@ -458,7 +455,10 @@ const skills = {
 									.set("filterButton", function (button) {
 										return true
 									})
-									.set("ai",button=>get.value(button))
+									.set("ai", button => {
+										const card = button.link, value = get.value(card, get.player());
+										return card.hasGaintag("shengyu_yzs") ? -value : 10 + value;
+									})
 									.forResult();
 								if (!result.bool) return;
 								let tag = result.links[0].hasGaintag("shengyu_yzs") ? "shengyu_yzs_down" : "shengyu_yzs"
@@ -478,6 +478,15 @@ const skills = {
 			respond: {
 				locked: true,
 				name: "圣谕",
+				ai: {
+					order: 8,
+					respondSha: true,
+					respondShan: true,
+					skillTagFilter(player, tag) {
+						return player.getExpansions("shengyu_yzs").some(card => card.name == (tag == "respondSha" ? "sha" : "shan"));
+					},
+					result: { player: 1 },
+				},
 				enable: ["chooseToRespond"],
 				hiddenCard(player, name) {
 					let cards = player.getExpansions("shengyu_yzs");
@@ -507,10 +516,7 @@ const skills = {
 						return evt.filterCard(button.link, player, evt);
 					},
 					check(button) {
-						const card = button.link,
-							player = get.player();
-						if (card.hasGaintag("shengyu_yzs")) return player.getUseValue(card);
-						return 7 - get.value(card, player)
+						return Math.max(0.1, 10 - get.value(button.link, get.player()));
 					},
 					backup(links, player) {
 						return {
@@ -545,7 +551,10 @@ const skills = {
 									.set("filterButton", function (button) {
 										return true
 									})
-									.set("ai", button => get.value(button))
+									.set("ai", button => {
+										const card = button.link, value = get.value(card, get.player());
+										return card.hasGaintag("shengyu_yzs") ? -value : 10 + value;
+									})
 									.forResult();
 								if (!result.bool) return;
 								let tag = result.links[0].hasGaintag("shengyu_yzs") ? "shengyu_yzs_down" : "shengyu_yzs"
@@ -583,8 +592,8 @@ const skills = {
 						.set("ai", button => {
 							const card = button.link,
 								player = get.player();
-							if (card.hasGaintag("shengyu_yzs")) return player.getUseValue(card);
-							return 7 - get.value(card, player)
+							if (card.hasGaintag("shengyu_yzs")) return Math.max(0, player.getUseValue(card, false));
+							return player.hasSkill("caijue_yzs") ? 5 - get.value(card, player) : 0;
 						})
 						.forResult();
 					if (!result.bool) return false
@@ -766,8 +775,9 @@ const skills = {
 				.set("filterButton", function (button) {
 					return true
 				})
+				.set("sealedSuit", card.suit)
 				.set("ai", button => {
-					return 7-get.value(button)
+					return 8 - get.value(button.link, get.player()) - (button.link.suit == get.event().sealedSuit ? 4 : 0);
 				})
 				.forResult();
 			if (!result.bool) return
@@ -827,7 +837,7 @@ const skills = {
 		ai: {
 			order: 7,
 			result: {
-				target:-2,
+				target(player, target) { return -(1 + (target.hp <= 1 ? 1 : 0) + (target.countCards("he") <= 1 ? 1 : 0)); },
 			},
 			expose: 0.4,
 			threaten:1.5
@@ -900,7 +910,10 @@ const skills = {
 		ai: {
 			order: 10,
 			result: {
-				player:2,
+				player(player) {
+					const left = player.countExpansions("shengyu_yzs");
+					return left + Math.min(left, player.countCards("h", "sha")) - player.countCards("h") + 2;
+				},
 			}
 		}
 	},
@@ -927,7 +940,7 @@ const skills = {
 						.set("filterButton", function (button) {
 							return true
 						})
-						.set("ai",button=>7-get.value(button))
+						.set("ai", button => 8 - get.value(button.link, get.player()))
 						.forResult();
 					if (!result.bool) return false
 					event.result = {
@@ -1148,6 +1161,10 @@ const skills = {
 							.set("filterButton", button => {
 								return true;
 							})
+							.set("ai", button => {
+								const owner = get.player(), current = _status.currentPhase;
+								return button.link == "伤害" ? get.damageEffect(current, owner, owner) : get.recoverEffect(current, owner, owner);
+							})
 							.set("forced", true)
 							.forResult()
 						if (!result.bool) return false;
@@ -1190,6 +1207,10 @@ const skills = {
 							.set("filterButton", button => {
 								return true;
 							})
+							.set("ai", button => {
+								const owner = get.player(), current = _status.currentPhase;
+								return button.link == "伤害" ? get.damageEffect(current, owner, owner) : get.recoverEffect(current, owner, owner);
+							})
 							.set("forced", true)
 							.forResult()
 						if (!result.bool) return false;
@@ -1218,6 +1239,11 @@ const skills = {
 		},
 		prompt2(event, player) {
 			return `你可防止对${get.translation(event.player)}造成的伤害，然后令其获得：<br>吟唱1：受到1点伤害，然后失去本吟唱`
+		},
+		check(event, player) {
+			const immediate = get.damageEffect(event.player, player, player, event.nature) * event.num;
+			const delayed = get.damageEffect(event.player, player, player);
+			return delayed > immediate || (immediate < 0 && event.num >= event.player.hp);
 		},
 		async content(event, trigger, player) {
 			trigger.cancel();
@@ -1261,6 +1287,12 @@ const skills = {
 							.set("filterTarget", (card, player, target) => {
 								return !(target.hasSkill("hidden_yzs"));
 							})
+							.set("ai", target => {
+								const owner = get.player(), att = get.attitude(owner, target);
+								if (target === _status.currentPhase) return att < 0 ? -att + Math.min(3, target.countCards("h")) : -att;
+								if (target === owner) return -3;
+								return 2 - att * 0.5 + (att > 0 && target.hp <= 1 ? 4 : 0);
+							})
 							.forResult()
 						if (!result.bool) return false;
 						if (result.targets[0] == _status.currentPhase) {
@@ -1270,6 +1302,10 @@ const skills = {
 								.chooseButton([`你摸2张牌或制作1枚${get.poptip("Totem_yzs")}`, [["摸牌", "图腾"], "tdnodes"]])
 								.set("filterButton", button => {
 									return true;
+								})
+								.set("ai", button => {
+									const owner = get.player();
+									return button.link == "摸牌" ? (owner.countCards("h") < 3 ? 6 : 3) : (owner.countMark("Totem_yzs") ? 1 : 4);
 								})
 								.set("forced", true)
 								.forResult()
@@ -1313,6 +1349,12 @@ const skills = {
 							.set("filterTarget", (card, player, target) => {
 								return !(target.hasSkill("hidden_yzs"));
 							})
+							.set("ai", target => {
+								const owner = get.player(), att = get.attitude(owner, target);
+								if (target === _status.currentPhase) return att < 0 ? -att + Math.min(3, target.countCards("h")) : -att;
+								if (target === owner) return -3;
+								return 2 - att * 0.5 + (att > 0 && target.hp <= 1 ? 4 : 0);
+							})
 							.forResult()
 						if (!result.bool) return false;
 						if (result.targets[0] == _status.currentPhase) {
@@ -1322,6 +1364,10 @@ const skills = {
 								.chooseButton([`你摸2张牌或制作1枚${get.poptip("Totem_yzs")}`, [["摸牌", "图腾"], "tdnodes"]])
 								.set("filterButton", button => {
 									return true;
+								})
+								.set("ai", button => {
+									const owner = get.player();
+									return button.link == "摸牌" ? (owner.countCards("h") < 3 ? 6 : 3) : (owner.countMark("Totem_yzs") ? 1 : 4);
 								})
 								.set("forced", true)
 								.forResult()
@@ -1413,14 +1459,11 @@ const skills = {
 					if (get.event().targets.includes(target)) return false;
 					return target != player && target.hasSkill("AiMu_yzs");
 				})
+				.set("damageCard", trigger.card)
+				.set("damageSource", trigger.player)
 				.set("ai", target => {
-					const player = get.player();
-					let att = get.attitude(player, target)
-					if (att > 0) {
-						return target.countCards("h") + 2 - player.countCards("h") + target.hp - player.hp;
-					} else {
-						return -att
-					}
+					const { player, damageSource, damageCard } = get.event();
+					return get.effect(target, damageCard, damageSource, player) - get.effect(player, damageCard, damageSource, player) + get.attitude(player, target) * 0.6;
 				})
 				.set("targets", evt.targets)
 				.set("prompt2", "令1名有本技能的其他角色摸1张牌并将" + get.translation(trigger.card) + "的目标转移给其")
@@ -1491,17 +1534,9 @@ const skills = {
 				async cost(event, trigger, player) {
 					event.result = await trigger.player.chooseBool("是否将 " + get.translation(trigger.cards) + " 置为 " + get.translation(player) + " 的【爱意】？")
 						.set("ai", () => {
-							return _status.event.bool;
+							const { player, target } = get.event();
+							return get.attitude(player, target) > 0;
 						})
-						.set(
-							"bool",
-							(function () {
-								const player = get.event().player;
-								const target = get.event().target;
-								if (get.attitude(player, target) > 0) return true;
-								return false;
-							})()
-						)
 						.set("target", player)
 						.forResult();
 				},
@@ -1537,7 +1572,9 @@ const skills = {
 				return !ui.selected.buttons.some(selected => selected.link.suit === button.link.suit);
 			},
 			check(button) {
-				return get.value(button.link);
+				const player = get.player();
+				if (ui.selected.buttons.length == 3 && !game.hasPlayer(cur => !cur.hasSkill("AiMu_yzs") && !cur.hasSkill("hidden_yzs") && get.damageEffect(cur, player, player) > 0)) return 0;
+				return Math.max(0.1, get.value(button.link, player));
 			},
 			backup(links, player) {
 				return {
@@ -1588,10 +1625,11 @@ const skills = {
 						order: 8,
 						result: {
 							player(player, target) {
-								return 2;
-							},
-							target(player, target) {
-								return get.attitude(player, target) * Math.max(target.hp, 1);
+								if (!target) return 1;
+								const cards = lib.skill.AiSi_yzs_backup.cards;
+								if (cards.length >= 4) return get.damageEffect(target, player, player) * Math.max(target.hp, 1) / 5;
+								const skills = (get.character(target.name)?.skills || []).filter(skill => !player.hasSkill(skill) && !get.skillCategoriesOf(skill, player).some(type => lib.skill.AiSi_yzs.bannedType.includes(type)));
+								return 1 + skills.length + Math.max(0, -get.attitude(player, target)) / 5;
 							}
 						},
 						expose: 0.3,
@@ -1608,10 +1646,11 @@ const skills = {
 			order: 8,
 			result: {
 				player(player, target) {
-					return 2;
-				},
-				target(player, target) {
-					return get.attitude(player, target) * Math.max(target.hp, 1);
+					if (!target) return 1;
+					const cards = ui.selected.buttons.map(button => button.link);
+					if (cards.length >= 4) return get.damageEffect(target, player, player) * Math.max(target.hp, 1) / 5;
+					const skills = (get.character(target.name)?.skills || []).filter(skill => !player.hasSkill(skill) && !get.skillCategoriesOf(skill, player).some(type => lib.skill.AiSi_yzs.bannedType.includes(type)));
+					return 1 + skills.length + Math.max(0, -get.attitude(player, target)) / 5;
 				}
 			},
 			expose: 0.3,
@@ -1658,7 +1697,11 @@ const skills = {
 				ai: {
 					order: 114,
 					result: {
-						target:1,
+						target(player, target) {
+							if (!get.translation(target).includes("辛美尔")) return 0;
+							if (target.hp <= 1) return -5;
+							return target.hp > 2 && target.countCards("h") < 3 ? 1 : 0;
+						},
 					},
 				}
 			},
@@ -1885,14 +1928,10 @@ const skills = {
 					return player != target
 				})
 				.set("ai", function (target) {
-					let att = get.attitude(_status.event.player, target);
-					if (att > 0) {
-						return att + 1;
-					}
-					if (att == 0) {
-						return Math.random();
-					}
-					return att;
+					const player = get.player(), att = get.attitude(player, target);
+					if (att < 0) return 0;
+					if (player.hp <= 1 && !player.countCards("h", { name: "wuxie" })) return 0;
+					return att + Math.min(3, target.countCards("he")) / 2;
 				})
 				.set("animate", false)
 				.forResult();
@@ -2048,6 +2087,13 @@ const skills = {
 			return !target.hasSkill("hidden_yzs") && player != target
 		},
 		selectTarget: 1,
+		ai: {
+			order: 8,
+			result: {
+				player(player) { return player.isDamaged() ? 1.8 : 1; },
+				target(player, target) { return 1.5 + (target.isDamaged() ? 1 / Math.max(1, target.hp) : 0); },
+			},
+		},
 		async content(event, trigger, player) {
 			const target = event.targets[0];
 			event.cards = get.cards(4, true);
@@ -2072,12 +2118,11 @@ const skills = {
 				suit.length > 1
 					? await target
 						.chooseControl(suit)
+						.set("shownCards", event.cards)
 						.set("ai", () => {
-							let { player, controls } = get.event();
-							const { cards } = get.event().getParent();
-							return controls.sort((a, b) => {
-								return get.value(cards.filter(card => get.suit(card) === b)) - get.value(cards.filter(card => get.suit(card) === a));
-							})[0];
+							const { player, controls, shownCards } = get.event();
+							const score = suit => shownCards.filter(card => get.suit(card) == suit).reduce((sum, card) => sum + get.value(card, player), 0);
+							return controls.slice().sort((a, b) => score(b) - score(a))[0];
 						})
 						.set("forced", true)
 						.set("dialog", dialog)
@@ -2113,12 +2158,11 @@ const skills = {
 				suit.length > 1
 					? await player
 						.chooseControl(suit)
+						.set("shownCards", event.cards)
 						.set("ai", () => {
-							let { player, controls } = get.event();
-							const { cards } = get.event().getParent();
-							return controls.sort((a, b) => {
-								return get.value(cards.filter(card => get.suit(card) === b)) - get.value(cards.filter(card => get.suit(card) === a));
-							})[0];
+							const { player, controls, shownCards } = get.event();
+							const score = suit => shownCards.filter(card => get.suit(card) == suit).reduce((sum, card) => sum + get.value(card, player), 0);
+							return controls.slice().sort((a, b) => score(b) - score(a))[0];
 						})
 						.set("forced", true)
 						.set("dialog", dialog)
@@ -2141,6 +2185,11 @@ const skills = {
 					return target == get.event().player2 || target == player;
 				})
 				.set("player2", target)
+				.set("healing", num)
+				.set("ai", target => {
+					const { player, healing } = get.event();
+					return get.recoverEffect(target, player, player) * Math.min(healing, target.getDamagedHp());
+				})
 				.forResult()
 			if (!result.bool) return false;
 			await result.targets[0].recover(num);
@@ -2166,6 +2215,11 @@ const skills = {
 						game.yzs_playAudio("ext:一中杀/audio/skill/tanbao_yzs.mp3");
 					});
 					let result = await player.chooseToDiscard(`弃置${trigger.result.cards.length}张手牌，否则受到1点无来源伤害`, trigger.result.cards.length,"h")
+						.set("ai", card => {
+							const owner = get.player();
+							if (get.damageEffect(owner, owner, owner) >= 0) return 0;
+							return (owner.hp <= 1 ? 20 : owner.hp <= 2 ? 8 : 4) - get.value(card, owner);
+						})
 						.forResult();
 					if (!result.bool) {
 						await player.damage("nosource")
@@ -2236,6 +2290,7 @@ const skills = {
 					});
 				},
 				selectTarget: 1,
+				ai: { order: 8, result: { target: 1 } },
 				async content(event, trigger, player) {
 					await player.useCard({ name: "jiedao", isCard: true, storage: { zhenglv_yzs: player } }, event.targets[0]);
 				},
@@ -2281,7 +2336,7 @@ const skills = {
 					result: {
 						player: 2,
 						target(player, target) {
-							return get.attitude(player, target)
+							return target.hasSkill("zhenglv_yzs") ? 1 : get.damageEffect(target, player, target) / 5;
 						},
 					}
 				}
@@ -2322,7 +2377,13 @@ const skills = {
 			const evt = trigger.getParent(5);
 			const target = evt?.player
 			await target.draw(2);
-			let result = target.countCards("h" > 0) ? await target.chooseToGive(player,`你可正面向上给予${get.translation(player)}1张牌，其记录你给予牌的点数`,1,false,"h").forResult() : {bool:false}
+			let result = target.countCards("h" > 0) ? await target.chooseToGive(player,`你可正面向上给予${get.translation(player)}1张牌，其记录你给予牌的点数`,1,false,"h")
+				.set("hero", player)
+				.set("ai", card => {
+					const { player, hero } = get.event();
+					if (get.attitude(player, hero) <= 0) return 0;
+					return (hero.getStorage("zhenglv_yzs").includes(card.number) ? 3 : 6) - get.value(card, player);
+				}).forResult() : {bool:false}
 			let index = Math.ceil(Math.random() * 4)
 			let path = `ext:一中杀/audio/skill/zhenglv_yzs${index}.mp3`
 			game.broadcastAll((path) => {
@@ -2354,13 +2415,13 @@ const skills = {
 					return `你可令${get.translation(event.target)}摸1张牌，然后其可弃1张手牌以令此【杀】不可响应`
 				},
 				check(event, player) {
-					return get.attitude(player, event.targer) > 0;
+					return get.attitude(player, event.target) > 0;
 				},
 				async content(event, trigger, player) {
 					await trigger.target.draw();
 					let result = await trigger.target.chooseToDiscard('h', "铸像", '你可弃1张手牌以令此【杀】不可响应')
 						.set('ai', card => {
-							return 0;
+							return 1 - get.value(card, get.player());
 						})
 						.set("target",trigger.player)
 						.forResult();
@@ -2394,9 +2455,8 @@ const skills = {
 				.set('ai', card => {
 					const player = get.event().player;
 					const target = get.event().target;
-					if (get.attitude(player, target) > 0) return 0;
-					if (!target.countCards("h")) return 0;
-					return 4-get.value(card);
+					if (get.attitude(player, target) >= 0 || !target.mayHaveShan(player, "use")) return 0;
+					return (target.hp <= 1 ? 8 : 5) - get.value(card, player);
 				})
 				.set("target", trigger.target)
 				.forResult();
@@ -3368,12 +3428,11 @@ const skills = {
 			check: function (button) {
 				if (_status.event.getParent().type != 'phase') return 1;
 				var player = _status.event.player;
-				if (['wugu', 'zhulu_card', 'yiyi', 'lulitongxin', 'lianjunshengyan', 'diaohulishan'].includes(button.link[2])) return 0;
-				return player.getUseValue({
-					name: button.link[2],
-					nature: button.link[3],
-					storage: { shane_yzs_use: true }
-				});
+				const name = button.link[2], card = { name, nature: button.link[3], storage: { shane_yzs_use: true } };
+				const value = player.getUseValue(card);
+				if (value <= 0) return 0;
+				const amount = Math.max(1, player.countMark("shane_yzs_count"));
+				return value * (name == "sha" ? amount : Math.min(amount, player.getDamagedHp())) + (name != player.storage.shane_yzs ? 5 : 0);
 			},
 			backup: function (links, player) {
 				return {
@@ -3615,7 +3674,11 @@ const skills = {
 					let result = player.countCards("he") == 1 ? {
 						cards: player.getCards("he"),
 					} : await player.chooseCard(`严教`, `将1张牌当做【闪电】置入${get.translation(trigger.source)}的判定区`, "he", true)
-							.set("ai", card => 7 - get.value(card))
+							.set("ai", card => {
+								const player = get.player();
+								const reserve = player.hp <= 2 && ["tao", "jiu", "shan"].includes(get.name(card, player));
+								return 8 - get.value(card, player) - (reserve ? 5 : 0);
+							})
 						.forResult()
 					if (!result?.cards) return;
 					await player.useCard(trigger.source, { name: "shandian" }, result.cards)
@@ -3686,11 +3749,36 @@ const skills = {
 		},
 		prompt: "将一张黑桃手牌【闪电】使用",
 		check: function (card) {
-			return 8 - get.value(card);
+			const player = get.player();
+			if (["tao", "wuxie"].includes(get.name(card, player))) return 0;
+			if (player.hp <= 2 && ["jiu", "shan"].includes(get.name(card, player))) return 0;
+			return (player.needsToDiscard() ? 6 : 4.5) - get.value(card, player);
 		},
 		ai: {
-			order: 10,
-			result: {player:2}
+			order: 1.5,
+			nothunder: true,
+			result: {
+				player(player) {
+					// 自身免雷伤且严教可从判定摸牌，但流转到队友处仍有风险。
+					let gain = player.hasSkill("yanjiao_yzs") ? 1 : 0;
+					const others = game.filterPlayer(t => t != player).sortBySeat(player);
+					let weight = 1;
+					for (const target of others) {
+						const att = Math.sign(get.attitude(player, target));
+						if (target.hasSkillTag("rejudge")) gain += 0.8 * att;
+						if (target.hasSkillTag("nothunder") || target.isDisabledJudge()) continue;
+						gain -= att * weight * (target.hp + (target.hujia || 0) <= 3 ? 1.5 : 1);
+						weight *= 0.8;
+					}
+					return gain;
+				},
+				target: 0,
+			},
+			effect: {
+				target(card) {
+					if (card.name != "shandian" && get.tag(card, "thunderDamage")) return "zerotarget";
+				},
+			},
 		}
 	},
 	//洋葱怪人
@@ -3894,6 +3982,9 @@ const skills = {
 			if (x < 1) return;
 			let result = await player.chooseTarget("洋葱细胞：请选择寄生的目标", `其即将死亡时你于其下家召唤${get.poptip("OnionMan_yzs2")}（初始手牌数为4）`, x, true, function (card, player, target) {
 				return !target.storage.isSub && player != target
+			}).set("ai", target => {
+				const player = get.player();
+				return 8 / Math.max(1, target.hp + (target.hujia || 0)) - get.attitude(player, target) / 4 - target.countCards("h") / 6;
 			}).forResult()
 			if (!result.bool) return;
 			for (let target of result.targets) {
@@ -4031,10 +4122,15 @@ const skills = {
 					})
 					.set("ai", button => {
 						const player = get.player();
-						let rand = Math.random();
-						if (rand < 0.8) return 0;
-						let v = button.link == "chaoren_yzs_XYS" ? 2: 3;
-						return Math.random() + v;
+						if (player.countMark("chaoren_yzs_num") + 2 <= player.storage.chaoren_yzs.length && player.storage.youxingsheng_yzs.length) return 0;
+						const attacks = player.countCards("h", "sha");
+						switch (button.link) {
+							case "chaoren_yzs_MPS": return 6;
+							case "chaoren_yzs_XYS": return attacks ? 5 : 2;
+							case "chaoren_yzs_CSS": return attacks > 1 ? 6 : 1;
+							case "chaoren_yzs_JGJL": return game.hasPlayer(cur => get.attitude(player, cur) < 0 && !player.inRange(cur)) ? 4 : 1;
+							default: return player.needsToDiscard() ? 3 : 1;
+						}
 					})
 					.forResult();
 				if (!result.bool) {
@@ -4144,6 +4240,12 @@ const skills = {
 						.set("filterCard", lib.filter.cardDiscardable)
 						.set("selectCard", 2)
 						.set("position", "he")
+						.set("ai1", card => 6 - get.value(card, get.player()))
+						.set("ai2", target => {
+							const player = get.player(), att = get.attitude(player, target);
+							if (att <= 0) return 0;
+							return att * (target.isTurnedOver() ? 2 : 0.5) + target.countCards("h") / 3 - (target === player ? 1 : 0);
+						})
 						.forResult()
 				},
 				async content(event, trigger, player) {
@@ -4206,9 +4308,11 @@ const skills = {
 		},
 		async cost(event, trigger, player) {
 			event.result = await trigger.player.chooseCard("h", false, [1, 2], "逆向呼神", "将1~2张手牌展示并置底，然后若均为黑色则你摸等量张牌")
+				.set("owner", player)
 				.set("ai", card => {
-					if (get.color(card) == "black") return 10 - get.value(card);
-					return 7 - get.value(card);
+					const player = get.player();
+					if (get.color(card, player) != "black") return 0;
+					return (get.attitude(player, get.event().owner) > 0 ? 7 : 4) - get.value(card, player);
 				})
 				.forResult();
 		},
@@ -4261,6 +4365,10 @@ const skills = {
 					let next = player.chooseControl(controls);
 					next.set("prompt", prompt);
 					next.set("forced", true);
+					next.set("recipient", trigger.player).set("ai", () => {
+						const { player, recipient } = get.event();
+						return get.recoverEffect(recipient, player, player) > get.attitude(player, recipient) ? "recover_hp" : "draw_card";
+					});
 					let result = await next.forResult();
 					if (result.control == "recover_hp") {
 						if (trigger.effect?.draw) trigger.effect.draw = 0;
@@ -4370,7 +4478,8 @@ const skills = {
 		ai: {
 			order: 5,
 			result: {
-				target:2,
+				player(player) { return player.hp <= 1 && !player.countCards("h", {name:"tao"}) ? -5 : -0.6; },
+				target(player, target) { return target.isDamaged() ? 2 : 1; },
 			}
 		}
 	},
@@ -4527,15 +4636,13 @@ const skills = {
 				.chooseTarget("将指令传达给1名角色，其可替你完成【指令】", str, false, function (card, player, target) {
 					return true
 				})
-				.set("ai", function (target) {
-					let att = get.attitude(_status.event.player, target);
-					if (att > 0) {
-						return att + 1;
-					}
-					if (att == 0) {
-						return Math.random();
-					}
-					return att;
+				.set("commandColor", get.color(cards[0]))
+				.set("ai", target => {
+					const { player, commandColor } = get.event();
+					const att = get.attitude(player, target);
+					if (target === player) return 1;
+					if (commandColor == "black") return -att * (target.hp <= 2 ? 1.6 : 0.6);
+					return target.isDamaged() && att > 0 ? att : -att / 2;
 				})
 				.set("animate", false)
 				.forResult();
@@ -4550,14 +4657,13 @@ const skills = {
 				for (let target of game.filterPlayer()) {
 					if (target.countExpansions("CityWill_yzs")) cards = cards.concat(target.getExpansions("CityWill_yzs"))
 				}
-				let request = get.color(cards[0]) == "black" ? "black" : "red";
-				if (request == "black") {
-					if (get.tag(card, "damage")) return num + 10;
-					return num / 10
-				} else {
-					if (get.tag(card, "recover")) return num + 10;
-					return num / 10
-				}
+				if (!cards.length || num <= 0 || !card || typeof card == "string") return num;
+				const request = get.color(card, player) == "black" ? "black" : "red";
+				const count = cards.filter(item => get.color(item) == request).length;
+				if (!count) return num;
+				if (get.tag(card, request == "black" ? "damage" : "recover")) return num + 8;
+				if (request == "black" && player.hp <= count + (player.storage.minHp_yzs || 0) && !player.hasSkill("FreeWill_yzs")) return 0;
+				return num / 5;
 			},
 		},
 	},
@@ -4713,6 +4819,7 @@ const skills = {
 					.set("maps", maps)
 					.set('ai', target => {
 						const player = get.player();
+						if ((get.event().maps[target.playerid] || 0) >= target.getDamagedHp()) return 0;
 						return get.recoverEffect(target, player, player);
 					})
 					.forResult();
@@ -4728,7 +4835,7 @@ const skills = {
 								.set('processAI', () => {
 									return [get.event().numz];
 								})
-								.set('numz', num)
+								.set('numz', Math.max(1, Math.min(num, result.targets[0].getDamagedHp() - (maps[result.targets[0].playerid] || 0))))
 								.forResult();
 					if (next2.bool) {
 						const num2 = next2.numbers?.[0];
@@ -4821,6 +4928,16 @@ const skills = {
 				deadTarget: true,
 				filterOk() {
 					return game.dead.length > 0 && ui.selected.targets.length === game.dead.length && game.dead.every(target => ui.selected.targets.includes(target));
+				},
+				ai: {
+					order: 12,
+					result: {
+						player(player) {
+							// 全部死者必须一起选中，对每个目标使用同一个全局评分。
+							const balance = game.dead.reduce((sum, target) => sum + get.attitude(player, target) * Math.max(1, target.maxHp), 0);
+							return balance > 0 || (balance == 0 && player.hp <= 1) ? 3 : -1;
+						},
+					},
 				},
 				async content(event, trigger, player) {
 					// 复活会修改 game.dead，按已确认的目标名单依次结算。
@@ -5213,8 +5330,14 @@ const skills = {
 		},
 		mod: {
 			aiOrder(player, card, num) {
-				if (!player.countMark("MadeInAbyss_yzs_record") || get.number(card) >= player.countMark("MadeInAbyss_yzs_record")) return num + 10;
-				return player.countMark("MadeInAbyss_yzs")>2?0: num / 10;
+				if (num <= 0 || typeof card != "object" || _status.currentPhase != player) return num;
+				const point = get.number(card, player), limit = player.countMark("MadeInAbyss_yzs_record");
+				if (!point || point > 13) return num;
+				// 优先按点数递减出牌。深层逆序会弃光手牌、失去体力甚至死亡。
+				if (!limit || point <= limit) return num + 4 + point / 2;
+				const layer = player.countMark("MadeInAbyss_yzs");
+				if (layer >= 2) return 0;
+				return layer == 1 ? num / 4 : num / 2;
 			},
 		},
 	},
@@ -5235,8 +5358,12 @@ const skills = {
 		},
 		prompt: `将1张牌当做${get.poptip("kuangchangbaozha_yzs")}使用，然后若转化底牌不为武器牌，本技能本回合失效`,
 		check(card) {
-			const val = get.value(card);
-			return 5 - val;
+			const player = get.player(), mine = lib.card.kuangchangbaozha_yzs.ai;
+			const limit = player.countMark("MadeInAbyss_yzs_record");
+			if (limit && player.countMark("MadeInAbyss_yzs") >= 2 && get.number(card, player) > limit) return 0;
+			const score = mine.getUseScore({ name: "kuangchangbaozha_yzs", cards: [card] }, player);
+			const cost = get.position(card) == "e" ? Math.max(0, get.value(card, player)) : 0;
+			return score - cost + (score > cost && get.subtype(card) == "equip1" ? 1 : 0);
 		},
 		audio: "ext:一中杀/audio/skill:1",
 		async precontent(event, trigger, player) {
@@ -5244,36 +5371,11 @@ const skills = {
 			player.tempBanSkill("BlazeLeap_yzs");
 		},
 		ai: {
-			wuxie(target, card, player, viewer) {
-				if (target.countCards("h") * Math.max(target.hp, 5) > 6) {
-					return 0;
-				}
-			},
-			basic: {
-				order: 7.4,
-				useful: 0.6,
-				value(card, player) {
-					let num = player.countCards("h", c => card != c && (get.type(c) == "trick" || get.type(c) == "delay"))
-					if (num == 1) return -2;
-					if (num > 1) {
-						return 1.5 * Math.min(3, num) + 2 - num;
-					}
-					return 2;
-				},
-			},
+			order: 7.4,
 			result: {
-				player(player, target, card) {
-					let num = player.countCards("h", c => card != c && (get.type(c) == "trick" || get.type(c) == "delay"))
-					if (num == 1) return -1;
-					if (num > 1) {
-						return 1.5 * Math.min(3, num) + 2 - num;
-					}
-					return 2;
+				target(player, target, card) {
+					return lib.card.kuangchangbaozha_yzs.ai.result.target(player, target, card);
 				},
-			},
-			tag: {
-				recover: 1,
-				fireDamage: 1,
 			},
 		},
 	},
@@ -5349,9 +5451,11 @@ const skills = {
 			order: 2,
 			result: {
 				target(player, target) {
-					return 4 + target.isTurnedOver() ? 4 : 0;
+					return 3 + (target.isTurnedOver() ? 3 : 0) + Math.min(2, target.countCards("h") / 3);
 				},
-				player: -2
+				player(player, target) {
+					return player === target ? 0 : player.hp <= 1 ? -20 : -1.5;
+				},
 			},
 			expose: 0.9,
 			threaten:1.8
@@ -5681,12 +5785,11 @@ const skills = {
 		ai: {
 			order: 10,
 			result: {
-				player: -2,
-				target(player, target) {
-					let cards = player.getCards("h");
-					let suits = [];
-					cards.map(card => { if (!suits.includes(get.suit(card))) suits.push(get.suit(card)) });
-					return suits.length/2*get.damageEffect(target,player,target,"fire")
+				player(player, target) {
+					const suits = new Set(player.getCards("h").map(card => get.suit(card, player)));
+					const chance = Math.min(1, suits.size / 4);
+					const hit = get.damageEffect(target, player, player, "fire") * (target.hasSkillTag("filterDamage") ? 1 : 2);
+					return chance * hit / 5 + (1 - chance) * 1.5 - (player.isTurnedOver() ? 0 : 1.5);
 				}
 			}
 		}
@@ -5722,7 +5825,10 @@ const skills = {
 					return event.player.isLinked() && player.isLinked()
 				},
 				check(event, player) {
-					return get.attitude(player, event.player) > 1;
+					const target = event.player;
+					if (event.num <= 0 || get.attitude(player, target) <= 0) return false;
+					if (event.num >= target.hp + (target.hujia || 0) - (target.storage.minHp_yzs || 0)) return true;
+					return get.damageEffect(target, event.source, player, event.nature) < 0;
 				},
 				async content(event, trigger, player) {
 					await player.link(false)
@@ -5774,24 +5880,22 @@ const skills = {
 			}
 			event.result = await player
 				.chooseTarget("你可选择1名目标", prompt, false, filterTarget)
-				.set("ai", function (target) {
-					const num = get.event().num;
-					const player = get.event().player;
-					if (num == 0) {
-						if (!target.isLinked()) return get.attitude(player, target)
-						return -get.attitude(player, target)
-					} else if (num == 1) {
-						return -get.attitude(player, target)
-					} else if (num == 2) {
-						if (!target.isLinked()) return get.attitude(player, target)
-						return get.effect(target, {name:"guohe"},player,player)
-					} else if (num == 3) {
-						return get.attitude(player, target)
-					} else if (num > 3) {
-						if (!target.isLinked()) return get.attitude(player, target)
-						return get.effect(target, { name: "guohe" }, player, player)
+				.set("elementalTargets", trigger.card && get.tag(trigger.card, "natureDamage") ? trigger.targets || [] : [])
+				.set("ai", target => {
+					const { player, num, elementalTargets } = get.event();
+					const att = get.attitude(player, target);
+					const pending = elementalTargets.includes(target);
+					if (!target.isLinked()) {
+						// 本张属性牌命中前横置可触发额外伤害。保留自身横置也能保护队友。
+						if (pending && target != player) return -att * 2;
+						if (num == 1) return target == player ? 3 : -att;
+						if (target == player) return 7;
+						return target.hasSkillTag("nogain") ? 0 : att * (target.countCards("h") < 2 ? 1.5 : 1);
 					}
-					return Math.random();
+					if (pending && att < 0) return 0;
+					if (num == 3) return target == player ? 0 : att * (target.hp <= 2 ? 2 : 1);
+					if (!target.countDiscardableCards(player, "he")) return 0;
+					return -att * (target.countCards("he") == 1 ? 1.5 : 1);
 				})
 				.set("num",num)
 				.set("onChooseTarget", function () {
@@ -5876,8 +5980,11 @@ const skills = {
 						})
 						.set("ai", button => {
 							const player = get.player();
-							const hs = player.countCards("h");
-							return player.needsToDiscard()-button.links.length
+							const count = player.needsToDiscard();
+							if (count <= button.links.length) return 0;
+							const cost = card => Math.max(0, get.value(card, player));
+							const normal = player.getCards("h").map(cost).sort((a, b) => a - b).slice(0, count);
+							return normal.reduce((v, n) => v + n, 0) - button.links.reduce((v, c) => v + cost(c), 0);
 						})
 						.forResult();
 					if (result?.bool && result?.links?.length) {
@@ -5938,6 +6045,10 @@ const skills = {
 				filter(event, player) {
 					return _status._yzsStorm == "SmokeStorm"
 				},
+				check(event, player) {
+					const allies = game.countPlayer(t => t.isDamaged() && get.attitude(player, t) > 0);
+					return allies < 3 || player.countCards("h") < 4;
+				},
 				async content(event, trigger, player) {
 					await player.yzs_cancelStorm();
 					await player.draw(4);
@@ -5976,10 +6087,9 @@ const skills = {
 							return !target.hasSkill("hidden_yzs")
 						})
 						.set("ai", target => {
-							let player = _status.event.player;
-							let att = get.attitude(player, target);
-							if (att > 2) return true;
-							return att / 3;
+							const player = get.player();
+							if (target.hasSkill("SmokeStorm_skill_instant_buff")) return 0;
+							return get.attitude(player, target) * (target.isDamaged() ? 2 : 1);
 						})
 						.forResult();
 					if (result.bool) {
@@ -6060,23 +6170,25 @@ const skills = {
 					for (let i = 1; i <= num; i++) {
 						numbers.push(i)
 					}
-					let next = player.chooseButton(2, [`本次投掷结果为${event.number}`, "令投掷结果加或减", [method, "tdnodes"], `选择移除【诈术】的数量`, [numbers, "tdnodes"]]);
+					let next = player.chooseButton(2, [`本次投掷结果为${trigger.number + (trigger.extra || 0)}`, "令投掷结果加或减", [method, "tdnodes"], `选择移除【诈术】的数量`, [numbers, "tdnodes"]]);
 					next.set("filterButton", (button, player) => {
 						if (!ui.selected.buttons || !ui.selected.buttons.length) return true;
-						const btn = ui.selected.buttons[0];
-						if (typeof btn.link === "number") {
-							return typeof btn.link !== "number"
-						} else {
-							return typeof btn.link === "number"
-						}
-						return false;
+						return typeof ui.selected.buttons[0].link !== typeof button.link;
 					});
-					await next;
-					if (!next.bool) {
-						event.result = { bool: false }
-					} else {
-						event.result = { bool: true, cost_data: next.links }
-					}
+					next.set("roll", trigger.number + (trigger.extra || 0)).set("threshold", trigger.request).set("roller", trigger.player);
+					next.set("ai", button => {
+						const { player, roll, threshold, roller } = get.event();
+						const att = get.attitude(player, roller);
+						if (!att || !threshold) return 0;
+						const cost = att > 0 ? threshold - roll : roll - threshold + 1;
+						if (cost < 1 || cost > player.countMark("niaoshouxihua_yzs_zhashu")) return 0;
+						if (!ui.selected.buttons.length) return button.link == (att > 0 ? "add" : "sub") ? 1 : 0;
+						return button.link == cost ? 1 : 0;
+					});
+					const result = await next.forResult();
+					event.result = result.bool && result.links?.length === 2
+						? { bool: true, cost_data: result.links }
+						: { bool: false };
 				},
 				async content(event, trigger, player) {
 					let op = event.cost_data.filter(i => typeof i == "string")[0];
@@ -6143,6 +6255,7 @@ const skills = {
 				.set("filterTarget", (card, player, target) => {
 					return !(target.hasSkill("hidden_yzs")) && player != target;
 				})
+				.set("ai", target => -get.attitude(get.player(), target) * Math.min(3, target.countCards("h")))
 				.forResult()
 			if (!target.bool) {
 				return;
@@ -6188,23 +6301,11 @@ const skills = {
 			}
 
 			function processAI(button) {
-				const { player: player3, target: target2 } = get.event();
-				const targetCards2 = target2.getCards("h");
-				const chosenCards = ui.selected.buttons.map((buttonx) => buttonx.link);
-				const targetChosen = chosenCards.filter((card2) => targetCards2.includes(card2));
-				const card = button.link;
-				const owner = get.owner(card);
-				const val = get.value(card) || 1;
-				if (owner == target2) {
-					if (targetChosen.length > 1) {
-						return 0;
-					}
-					if (targetChosen.length == 0 || player3.hp > 3) {
-						return val;
-					}
-					return 2 * val;
-				}
-				return 7 - val;
+				const { player, target } = get.event();
+				const card = button.link, enemy = get.attitude(player, target) < 0;
+				const room = 5 - player.countMark("niaoshouxihua_yzs_zhashu") - ui.selected.buttons.length;
+				if (get.owner(card) == target) return enemy ? Math.max(1, get.value(card, target)) + (room > 0 ? 2 : 0) : 0;
+				return room > 0 ? 4 - get.value(card, player) : 0;
 			}
 
 			if (player.getCards("h").length > 0) {
@@ -6270,8 +6371,8 @@ const skills = {
 		ai: {
 			order: 6,
 			result: {
-				target(target, player2) {
-					return -1;
+				target(player, target) {
+					return -Math.min(3, target.countCards("h")) - (target.countCards("h") && player.countMark("niaoshouxihua_yzs_zhashu") < 5 ? 1 : 0);
 				},
 			},
 		},
@@ -6284,6 +6385,7 @@ const skills = {
 				locked: true,
 				enable: "phaseUse",
 				usable: 1,
+				ai: { order: 8, result: { player: 1 } },
 				async content(event, trigger, player) {
 					let result = await player.yzs_throw(6).forResult();
 					if (result.bool) {
@@ -6314,7 +6416,7 @@ const skills = {
 					order: 10,
 					result: {
 						target(player, target) {
-							return target.countCards("h")
+							return target.countCards("h") + (target.isDamaged() ? 1 : 0);
 						},
 					}
 				}
@@ -6333,11 +6435,18 @@ const skills = {
 					player: "yzs_throwBegin"
 				},
 				filter(event, player) {
-					return event.request && typeof event.result == "number";
+					// 投掷开始时只有要求，结果在投掷结束后才生成。纯掷点不消耗此效果。
+					return Number.isFinite(event.request) && event.request > 0;
 				},
 				async content(event, trigger, player) {
-					player.removeSkill("manyuefuwu_yzs_effect")
+					player.removeSkill("manyuefuwu_yzs_effect");
 					trigger.request -= 2;
+					if (trigger.request === 0) {
+						// yzs_throw 将 0 视为无要求。投掷及【诈术】修正完成后、播报前补判。
+						trigger.pushHandler((roll, { state }) => {
+							if (state === "end" && roll.step === 1 && roll.request === 0) roll.bool = roll.number >= 0;
+						});
+					}
 				}
 			},
 		},
@@ -6352,56 +6461,61 @@ const skills = {
 			}
 		},
 		clickable: function (player) {
-			player.yzs_UseShunfaji("niaoshouxihua_yzs");
+			player.yzs_UseShunfaji("manyuefuwu_yzs");
 		},
 		clickableFilter: function (player) {
 			if (!player.countMark("yzs_PP")) return false;
-			if (player.countCards("h")) return game.hasPlayer(target => !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect"))
-			else {
-				return game.hasPlayer(target => !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect") && target.countCards("h"))
-			}
+			return game.hasPlayer(target => lib.skill.manyuefuwu_yzs.filterTarget(null, player, target));
 		},
 		clickableContent: async function (event, trigger, player) {
 			let prompt = `令目标角色下次投掷要求-2`
 			let target = await player.chooseTarget("满月腹舞", prompt, false)
-				.set("filterTarget", (card, player, target) => {
-					return !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect") && player != target;
-				})
+				.set("filterTarget", lib.skill.manyuefuwu_yzs.filterTarget)
+				.set("ai", target => get.attitude(get.player(), target) * lib.skill.manyuefuwu_yzs.ai.result.target(get.player(), target))
 				.forResult()
-			if (!target.bool) {
-				return;
-			}
-			let next = player.useSkill("manyuefuwu_yzs")
-			next.targets = target.targets;
-			await next;
+			if (target.bool) await player.useSkill("manyuefuwu_yzs", target.targets);
 		},
 		hiddenCard: function (player, name) {
 			return name == 'jiu' || name == "tao" || name == "sha" || name == "shan";
 		},
 		enable: ["chooseToUse", "chooseToRespond"],
 		filter(event, player) {
-			if (!player.countMark("yzs_PP")) return false;
 			let evt = event.getParent();
 			if (evt.name != "phaseUse" && evt.name != "_save") return false;
 			if (event.responded) return false;
-			if (player.countCards("h")) return game.hasPlayer(target => !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect"))
-			else {
-				return game.hasPlayer(target => !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect") && target.countCards("h"))
-			}
+			return lib.skill.manyuefuwu_yzs.clickableFilter(player);
 		},
 		filterTarget: function (card, player, target) {
-			if (player.countCards("h")) return !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect")
-			else {
-				return !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect") && target.countCards("h")
-			}
+			return !target.hasSkill("hidden_yzs") && !target.hasSkill("manyuefuwu_yzs_effect");
 		},
 		selectTarget: 1,
+		ai: {
+			order: 11,
+			result: {
+				target(player, target) {
+					if (target.hasSkill("SmokeStorm_skill_instant_buff")) return 0;
+					if (target.hasSkill("manyuefuwu_yzs")) {
+						if (target !== player) return 1;
+						const stat = player.getStat("skill");
+						if (!stat.manyuefuwu_yzs_totem || !stat.manyuefuwu_yzs_phaseUse) return 2;
+					}
+					if (target.hasSkill("finances_yzs") || target.hasSkill("HuanMeng_yzs")) return 1;
+					if (target.hasSkill("SmokeStorm_skill") && target.isDamaged()) return 1;
+					if (target.hasSkill("yzs_RedMagic_pp") || target.hasSkill("liuwangnvshiqu_yzs")) {
+						return target.countMark("yzs_PP") < target.yzs_getPPLimit() ? 0.8 : 0;
+					}
+					return 0;
+				},
+			},
+		},
 		async content(event, trigger, player) {
 			player.yzs_removePP()
 			event.target.addSkill("manyuefuwu_yzs_effect")
 			const evt = event.getParent(2);
-			evt.goto(0);
-			delete evt.openskilldialog;
+			if (evt.name == "chooseToUse") {
+				evt.goto(0);
+				delete evt.openskilldialog;
+			}
 		}
 	},
 	//傲慢魔神
@@ -6484,14 +6598,16 @@ const skills = {
 			next.set("ai", button => {
 				const player = get.player();
 				const target = get.event().target;
-				let cards = player.getCards("h").concat(target.getCards("h"))
-				let suits = [];
-				for (let card of cards) {
-					if (!suits.includes(get.suit(card))) suits.push(get.suit(card));
+				const cards = target.getCards("h");
+				const present = new Set(cards.map(card => get.suit(card)));
+				const available = new Set([...cards, ...player.getCards("h")].map(card => get.suit(card)));
+				const card = button.link;
+				if (available.size >= 4) {
+					if (get.attitude(player, target) > 0 && player.countCards("h") <= target.countCards("h") + 1) return 0;
+					if (present.has(get.suit(card))) return 0;
+					return 1 + Math.max(0, get.value(card, player));
 				}
-				if (suits.length >= 4) return 8 - get.value(button);
-				if (get.attitude(player, target) > 1.5) return get.value(button) - 5;
-				return 0;
+				return get.attitude(player, target) > 0 && target.countCards("h") < 3 ? 4 - get.value(card, player) : 0;
 			})
 
 			const result = await next.forResult();
@@ -6930,13 +7046,20 @@ const skills = {
 						})
 						.set("ai", target => {
 							const player = get.player();
-							return get.effect(target, {name:"guohe"},player,player)
+							if (target === player) return 0;
+							const att = get.attitude(player, target);
+							return Math.max(0, ...target.getCards("e").map(card => -att * get.value(card, target)));
 						})
 						.set("prompt2", `依次获得这些角色的任意张装备`)
 						.forResult();
 					if (!result1.bool || !result1.targets) return;
 					for (let target of result1.targets) {
 						await player.gainPlayerCard(target, 'e', false, [1, Infinity])
+							.set("equipmentOwner", target)
+							.set("ai", button => {
+								const { player, equipmentOwner } = get.event();
+								return -get.attitude(player, equipmentOwner) * get.value(button.link, equipmentOwner);
+							});
 					}
 				},
 			},
@@ -6957,10 +7080,11 @@ const skills = {
 			if (player.countCards("h") < player.getHandcardLimit()) return;
 			if (player.countDiscardableCards(player, "he") > 0) {
 				let result = await player.chooseToDiscard('he', 1,true)
-					.set('ai', function (card) {
-						var att = get.attitude(player, trigger.player)
-						if (att > 0) return 9 - get.value(card);
-						return -1;
+					.set("user", trigger.player)
+					.set("ai", card => {
+						const { player, user } = get.event();
+						const damage = get.type(card, player) == "equip" && !user.hasSkill("hidden_yzs") ? get.damageEffect(user, player, player) - 2 : 0;
+						return damage - get.value(card, player);
 					})
 					.set('prompt', `你弃1张牌，若为装备牌则对 ${get.translation(trigger.player)} 造成1点伤害`)
 					.forResult();
@@ -7040,8 +7164,22 @@ const skills = {
 			},
 			result: {
 				player(player, target) {
-					return target.getCards("h").reduce((sum, card) => sum + get.value(card, player), 0) -
-						player.getCards("h").reduce((sum, card) => sum + get.value(card, player), 0);
+					if (!target) return 0;
+					const att = Math.sign(get.attitude(player, target));
+					const mine = player.getCards("h"), theirs = target.getCards("h");
+					// 双方手牌均可见。按换牌后持有者重新估价，低体力时另计救命牌。
+					const value = (cards, owner) => {
+						let total = cards.reduce((sum, card) => sum + get.value(card, owner), 0);
+						if (owner.hp <= 2) {
+							if (cards.some(card => ["tao", "jiu"].includes(card.name))) total += 5;
+							if (cards.some(card => card.name == "shan")) total += 3;
+						}
+						return total;
+					};
+					const ownGain = value(theirs, player) - value(mine, player);
+					const otherGain = value(mine, target) - value(theirs, target);
+					if (att > 0 && target.hp <= 2 && otherGain < 0) return 0;
+					return ownGain + att * otherGain - 1;
 				},
 			},
 		},
@@ -7096,7 +7234,13 @@ const skills = {
 					})
 				},
 				async content(event, trigger, player) {
-					await player.chooseUseTarget({ name: 'sha' }, false, 'nodistance');
+					await player.chooseUseTarget({ name: 'sha' }, false, 'nodistance')
+						.set("ai", target => {
+							const player = get.player();
+							if (get.attitude(player, target) >= 0) return 0;
+							const score = get.effect(target, { name: "sha" }, player, player);
+							return score > 0 && !target.nodying ? score + Math.min(3, target.hp) / (1 + target.countCards("h")) : score;
+						});
 				},
 			},
 			sha: {
@@ -7113,9 +7257,14 @@ const skills = {
 					return event.card && event.card.name == 'sha'
 				},
 				check(event, player) {
-					if (get.attitude(player, event.player) > 0) return player.countCards("h", { name: "tao" })
-					let p = game.filterPlayer(cur => get.attitude(cur, event.player) > 0 && cur.countCards("h") >= 2);
-					return p.length <= 2;
+					const target = event.player;
+					if (target.nodying || target.isDying() || get.attitude(player, target) >= 0) return false;
+					// 正常伤害已经足以致命时保留伤害，尤其是需要多张桃才能救回的情形。
+					if (event.num >= target.hp + (target.hujia || 0) - (target.storage.minHp_yzs || 0)) return false;
+					if (target.hujia || target.hp >= 3 || target.hasSkillTag("maixie")) return true;
+					const savers = game.filterPlayer(t => get.attitude(t, target) > 0);
+					return !savers.some(t => t.getKnownCards(player, ["tao"].concat(t == target ? ["jiu"] : [])).length) &&
+						savers.reduce((n, t) => n + t.countCards("h"), 0) <= 5;
 				},
 				async content(event, trigger, player) {
 					trigger.cancel();
@@ -7139,7 +7288,11 @@ const skills = {
 			return `${get.translation(event.player)} 即将恢复${event.num}点体力，你可令本次恢复值+2`
 		},
 		check(event, player) {
-			return get.recoverEffect(event.player, player, player) > 0;
+			const target = event.player;
+			if (player != target && get.attitude(player, target) < 0) {
+				return player.getStorage("chuyi_yzs").includes(target) || target.hp + event.num >= target.maxHp;
+			}
+			return target == player || get.recoverEffect(target, player, player) > 0;
 		},
 		async content(event, trigger, player) {
 			trigger.num += 2;
@@ -7153,7 +7306,7 @@ const skills = {
 					return target == _status.event.target;
 				})
 				.set("ai", target => {
-					return -get.attitude(player,target)
+					return -get.attitude(get.player(), target);
 				})
 				.set('target', trigger.player)
 				.forResult();
@@ -7190,13 +7343,29 @@ const skills = {
 					.filter(evt => evt == phase)
 					.step(async (event, trigger, player) => {
 						if (event.triggername == "phaseEnd" && player.isIn()) {
-							await player.chooseToUse("腐躯：你可使用一张牌");
+							await player.chooseToUse("腐躯：你可使用一张牌")
+								.set("ai1", card => {
+									const player = get.player(), order = get.order(card, player);
+									if (typeof card == "string" || order <= 0) return order;
+									if (get.name(card, player) == "tao" && player.hp <= 2 && player.isDamaged()) return 20;
+									return order + Math.min(8, player.getUseValue(card));
+								});
 						}
 					});
 			}
 			if (target?.isIn() && !target.hasSkill("hidden_yzs") && target.countGainableCards(player, "hej")) {
 				await player.gainPlayerCard(target, "hej", 1, false)
 					.set("prompt", "腐躯：你可获得当前回合角色区域内的一张牌")
+					.set("ai", button => {
+						const { player, target } = get.event();
+						const card = button.link, pos = get.position(card);
+						const att = get.attitude(player, target);
+						// 仅按原生按钮估价处理暗手牌，友方优先清除有害判定。
+						if (pos == "j") return -Math.sign(att) * get.buttonValue(button);
+						if (pos == "h") return att < 0 ? get.buttonValue(button) : 0;
+						if (att >= 0) return -get.value(card, target);
+						return get.value(card, target) + Math.max(0, get.value(card, player)) / 3;
+					})
 					.set("logSkill", "fuqu_yzs");
 			}
 		},
@@ -7563,7 +7732,10 @@ const skills = {
 			const result = await player
 				.chooseButton(true)
 				.set("ai", function (button) {
-					return get.rank(button.link, true) - lib.character[button.link][2];
+					const character = get.character(button.link);
+					if (!character) return 0;
+					const hp = Number(character.maxHp) || 1;
+					return (Number(get.rank(button.link, true)) || 0) + Math.min(hp, get.player().hp) + (character.hujia || 0) + character.skills.length / 2;
 				})
 				.set("createDialog", ["将武将牌替换为一名SCP并隐匿", [list.randomGets(5), "character"]])
 				.forResult();
@@ -7576,6 +7748,21 @@ const skills = {
 	},
 	//黎瞳
 	zhuofu_yzs: {
+		setSuit(player, suit) {
+			player.storage.zhuofu_yzs = suit;
+			// markSkill 同步 storage，失去花色时同样先同步再隐藏标记。
+			player.markSkill("zhuofu_yzs");
+			if (suit === "none") {
+				player.unmarkSkill("zhuofu_yzs");
+				return;
+			}
+			game.broadcastAll(function (player, suit) {
+				const color = ["diamond", "heart"].includes(suit) ? "#f84242" : "#151515";
+				if (player.marks.zhuofu_yzs) {
+					player.marks.zhuofu_yzs.firstChild.innerHTML = `<font color=${color}>${get.translation(suit)}</font>`;
+				}
+			}, player, suit);
+		},
 		async attach(player, suit) {
 			let before = typeof player.storage.zhuofu_yzs == "string" ? player.storage.zhuofu_yzs : "none";
 			var next = game.createEvent("ltAttach", false);
@@ -7588,24 +7775,10 @@ const skills = {
 					player.$throw(game.createCard(`zhuofu_yzs_${event.before}`, event.before));
 					await new Promise(r => setTimeout(r, 500))
 				}
-				player.storage.zhuofu_yzs = event.suit;
-				player.markSkill("zhuofu_yzs")
+				lib.skill.zhuofu_yzs.setSuit(player, event.suit);
 				if (suits.includes(event.suit)) {
-					game.broadcastAll(
-						function (player, suit) {
-							let color = "#151515";
-							if (["diamond", "heart"].includes(suit)) color = "#f84242";
-							if (player.marks.zhuofu_yzs) {
-								player.marks.zhuofu_yzs.firstChild.innerHTML = `<font color=${color}>${get.translation(suit)}</font>`;
-							}
-						},
-						player,
-						event.suit
-					);
 					player.$gain(game.createCard(`zhuofu_yzs_${event.suit}`, event.suit));
 					await new Promise(r => setTimeout(r, 500))
-				} else {
-					player.unmarkSkill("zhuofu_yzs")
 				}
 				event.trigger("ltAttachEnd");
 			});
@@ -7715,6 +7888,7 @@ const skills = {
 								return list;
 							});
 						})
+						.set("ai", target => lib.skill.yifu_yzs.suitValue(get.player(), target))
 						.forResult()
 					if (result.bool && result.targets.length) {
 						player.addMark("fuli_yzs_spade", 1, false)
@@ -7766,12 +7940,13 @@ const skills = {
 						return true;
 					})
 					.set("ai1", card => {
-						return 6 - get.value(card);
+						const { player, target } = get.event();
+						const use = get.effect(target, { name: "tiesuo" }, player, player) > 0;
+						return (use ? 6 : 4) - get.value(card, player);
 					})
 					.set("ai2", target => {
 						const player = get.player();
-						if (get.effect(target, { name: "tiesuo" }, player, player) < 4) return -1;
-						return get.effect(target, { name: "tiesuo" }, player, player);
+						return get.effect(target, { name: "tiesuo" }, player, player) - 1;
 					})
 					.set("selectCard", 1)
 					.set("selectTarget", [0, 1])
@@ -7795,7 +7970,9 @@ const skills = {
 						return true;
 					})
 					.set("ai1", card => {
-						return 6 - get.value(card);
+						const { player, target } = get.event();
+						if (get.attitude(player, target) >= 0) return 0;
+						return (target.hp <= 1 || target.isLinked() ? 7 : 5) - get.value(card, player);
 					})
 					.set("ai2", target => {
 						let player = get.player();
@@ -7820,6 +7997,21 @@ const skills = {
 	},
 	yifu_yzs: {
 		group: ["yifu_yzs_renew"],
+		suitValue(player, target) {
+			const suit = target.storage.zhuofu_yzs;
+			if (target === player) {
+				if (suit == "heart" && player.countCards("he")) return 6;
+				if (suit == "club" && player.hujia > 1) return -4;
+				if (suit == "spade" && player.countMark("yifu_yzs_used") && player.hp > 1) return 3;
+				if (suit == "club" && !player.hujia) return 4;
+				if (suit == "diamond") return 3;
+				return 0;
+			}
+			if (suit == "heart" && player.countCards("he")) return get.effect(target, { name: "sha", nature: "fire" }, player, player);
+			if (suit == "club") return Math.max(1, get.effect(target, { name: "tiesuo" }, player, player));
+			if (suit == "diamond" && target.countCards("he")) return get.effect(target, { name: "shunshou" }, player, player) / 2;
+			return 0;
+		},
 		subSkill: {
 			renew: {
 				charlotte: true,
@@ -7835,49 +8027,37 @@ const skills = {
 			},
 		},
 		async change(player1, player2) {
-			const players = [player1, player2].sortBySeat()
-			let cards = {};
 			const suits = ["heart", "spade", "diamond", "club"];
-			for (let player of players) {
-				if (suits.includes(player.storage.zhuofu_yzs)) {
-					let card = game.createCard(`zhuofu_yzs_${player.storage.zhuofu_yzs}`, player.storage.zhuofu_yzs)
-					cards[player.playerid] = card
-					player.$throw(card);
-					player.unmarkSkill();
-					await new Promise(r => setTimeout(r, 500))
-				}
+			const pair = [player1, player2].sortBySeat().map(player => {
+				const suit = player.storage.zhuofu_yzs;
+				return { player, before: suits.includes(suit) ? suit : "none" };
+			});
+			if (pair[0].before === pair[1].before) return;
+			// 先保存双方原花色，同时完成交换，避免结算第一人时黑桃唯一性检查误清另一人。
+			for (const entry of pair) {
+				if (entry.before === "none") continue;
+				entry.card = game.createCard(`zhuofu_yzs_${entry.before}`, entry.before);
+				entry.player.$throw(entry.card);
+				entry.player.unmarkSkill("zhuofu_yzs");
 			}
-			for (let player of players) {
-				let before = typeof player.storage.zhuofu_yzs == "string" ? player.storage.zhuofu_yzs : "none";
-				var next = game.createEvent("ltAttach", false);
-				next.player = player;
-				next.suit = cards[player.playerid] ? get.suit(cards[player.playerid]) : "none"
-				next.before = before;
-				if (cards[player.playerid]) next.card = cards[player.playerid]
-				next.setContent(async function (event, trigger, player) {
-					const suits = ["heart", "spade", "diamond", "club"];
-					player.storage.zhuofu_yzs = event.suit;
-					player.markSkill("zhuofu_yzs")
-					if (suits.includes(event.suit)) {
-						game.broadcastAll(
-							function (player, suit) {
-								let color = "#151515";
-								if (["diamond", "heart"].includes(suit)) color = "#f84242";
-								if (player.marks.zhuofu_yzs) {
-									player.marks.zhuofu_yzs.firstChild.innerHTML = `<font color=${color}>${get.translation(suit)}</font>`;
-								}
-							},
-							player,
-							event.suit
-						);
-						if (event.card) {
-							player.$gain2(event.card);
-							await new Promise(r => setTimeout(r, 500))
-						}
-					} else {
-						player.unmarkSkill("zhuofu_yzs")
-					}
-					event.trigger("ltAttachEnd");
+			await new Promise(r => setTimeout(r, 500));
+			for (const [i, entry] of pair.entries()) {
+				const other = pair[1 - i];
+				lib.skill.zhuofu_yzs.setSuit(entry.player, other.before);
+				if (other.card) entry.player.$gain2(other.card);
+			}
+			await new Promise(r => setTimeout(r, 500));
+			// 先结算原黑桃，后续附着效果可以再次改变花色，不能覆盖它们。
+			if (pair[1].before === "spade") pair.reverse();
+			for (const [i, entry] of pair.entries()) {
+				const other = pair[1 - i];
+				const next = game.createEvent("ltAttach", false);
+				next.player = entry.player;
+				next.before = entry.before;
+				next.suit = other.before;
+				if (other.card) next.card = other.card;
+				next.setContent(async function (event) {
+					await event.trigger("ltAttachEnd");
 				});
 				await next;
 			}
@@ -7903,6 +8083,7 @@ const skills = {
 		},
 		clickableContent: async function (event, trigger, player) {
 			let ask = await player.chooseBool(`是否发动【移符】?`, `每自轮次限1次：${get.poptip("wuyongchang_yzs")}：你失去1点体力，然后摸1张牌并令2名角色交换其附着的花色`)
+				.set("ai", () => lib.skill.yifu_yzs.ai.result.player(get.player()) > 0)
 				.forResult();
 			if (!ask.bool) return;
 			let next = player.useSkill("yifu_yzs")
@@ -7928,18 +8109,22 @@ const skills = {
 				}
 				return;
 			}
-			const result = await player.chooseTarget(2)
+			const result = await player.chooseTarget(2, true)
 				.set("prompt", `令2名角色交换其附着的花色`)
 				.set("filterTarget", (card, player, target) => {
 					return !target.hasSkill("hidden_yzs")
 				})
-				.set("onChooseTarget", function () {
-					event.targetprompt2.add(target => {
-						const list = [];
-						const suits = ["heart", "spade", "diamond", "club"];
-						if (suits.includes(target.storage.zhuofu_yzs)) list.add(get.translation(target.storage.zhuofu_yzs))
-						return list;
-					});
+				.set("targetprompt2", [target => {
+					const suit = target.storage.zhuofu_yzs;
+					return ["heart", "spade", "diamond", "club"].includes(suit) ? get.translation(suit) : "";
+				}])
+				.set("ai", target => {
+					const player = get.player(), first = ui.selected.targets[0];
+					if (first && first.storage.zhuofu_yzs == target.storage.zhuofu_yzs) return 0;
+					const value = lib.skill.yifu_yzs.suitValue(player, target);
+					if (first) return Math.max(0.1, 5 + value);
+					const partners = game.filterPlayer(t => t != target && !t.hasSkill("hidden_yzs") && t.storage.zhuofu_yzs != target.storage.zhuofu_yzs);
+					return partners.length ? 5 + value + Math.max(...partners.map(t => lib.skill.yifu_yzs.suitValue(player, t))) : 0;
 				})
 				.forResult()
 			if (result.bool && result.targets.length == 2) {
@@ -7955,8 +8140,10 @@ const skills = {
 			order: 6,
 			result: {
 				player(player) {
-					if (player.isHealthy() || player.countCards("h", { name: "tao" })) return 1;
-					return -1;
+					if (player.hp <= 1 + (player.storage.minHp_yzs || 0)) return -1;
+					const choices = game.filterPlayer(cur => !cur.hasSkill("hidden_yzs"));
+					return choices.some(a => choices.some(b => a !== b && a.storage.zhuofu_yzs != b.storage.zhuofu_yzs &&
+						lib.skill.yifu_yzs.suitValue(player, a) + lib.skill.yifu_yzs.suitValue(player, b) >= (player.hp <= 2 ? 6 : 3))) ? 1 : -1;
 				}
 			}
 		}
@@ -7989,7 +8176,11 @@ const skills = {
 							return true;
 						})
 						.set("ai1", card => {
-							return 6 - get.value(card);
+							const player = get.player();
+							if (!player.isDamaged()) return 0;
+							const lowHp = player.hp <= 2 + (player.storage.minHp_yzs || 0);
+							const reserve = ["tao", "wuxie"].includes(get.name(card, player)) ? 2 : 0;
+							return (lowHp ? 10 : 6) - get.value(card, player) - reserve;
 						})
 						.set("ai2", target => {
 							const player = get.player();
@@ -8015,7 +8206,10 @@ const skills = {
 				.set("prompt", "幻符")
 				.set("prompt2", "你可重铸1张手牌")
 				.set("ai", card => {
-					return 6 - get.value(card);
+					const player = get.player();
+					if (["tao", "wuxie"].includes(get.name(card, player))) return 0;
+					if (player.hp <= 2 && ["jiu", "shan"].includes(get.name(card, player))) return 0;
+					return (player.needsToDiscard() ? 5 : 4) - get.value(card, player);
 				})
 				.forResult();
 			if (result.bool && result.cards?.length) {
@@ -8193,25 +8387,9 @@ const skills = {
 		},
 		prompt: "将任意张【杀】当做伤害值为底牌数的普通【杀】使用，然后摸等量张牌",
 		check(card) {
-			let player = _status.event.player;
-			if (
-				player.hasCard(function (card) {
-					return get.name(card) === "sha";
-				})
-			) {
-				return 0;
-			}
-			if (
-				_status.event &&
-				_status.event.name === "chooseToRespond" &&
-				player.hp < 3 &&
-				!player.countCards("hs", function (card) {
-					return get.name(card) !== "tao" && get.name(card) !== "jiu";
-				})
-			) {
-				return (player.hp > 1 ? 10 : 8) - get.value(card);
-			}
-			return Math.max(5, 8 - 0.7 * player.hp) - get.value(card);
+			const player = get.player();
+			if (ui.selected.cards.length && get.event().name == "chooseToRespond") return 0;
+			return Math.max(0.2, 9 - get.value(card, player));
 		},
 		ai: {
 			yingbian(card, player, targets, viewer) {
@@ -8305,7 +8483,7 @@ const skills = {
 				value: [5, 3, 1],
 			},
 			order(item, player) {
-				let res = 3.2;
+				let res = player.countCards("hs", { name: "sha" }) > 1 ? 5 : 4.2;
 				if (player.hasSkillTag("presha", true, null, true)) {
 					res = 10;
 				}
@@ -8466,7 +8644,9 @@ const skills = {
 				ai: {
 					order: 10,
 					result: {
-						target: -1,
+						target(player, target) {
+							return -(1 + Math.min(4, target.countCards("h")) / 3 + (player.inRange(target) ? 1 : 0));
+						},
 					}
 				}
 			},
@@ -8497,9 +8677,9 @@ const skills = {
 					order: 2,
 					result: {
 						player(player, target) {
-							let usable = player.getCardUsable("sha");
-							if (usable > 0) return -1;
-							return player.countCards("h", { name: "sha" })-2;
+							const count = game.filterPlayer().reduce((sum, cur) => sum + cur.countExpansions("feileishen_yzs"), 0);
+							const canAttack = player.getCardUsable("sha") <= 0 && player.hasSha();
+							return count >= 3 || canAttack || (count && player.hp <= 1) ? count + 1 : -1;
 						}
 					}
 				}
@@ -8524,8 +8704,7 @@ const skills = {
 							return _status.event.player.hasUseTarget(button.link);
 						})
 						.set("ai", button => {
-							if (get.value(button) >= 6) return 1;
-							return -1;
+							return get.player().getUseValue(button.link);
 						})
 						.forResult()
 					if (result1.bool) {
@@ -8540,7 +8719,10 @@ const skills = {
 							.set("filterTarget", (card, player, target) => {
 								return target == _status.event.target;
 							})
-							.set("ai",target=>1)
+							.set("ai", target => {
+								const player = get.player(), card = target.getExpansions("feileishen_yzs")[0];
+								return get.attitude(player, target) > 0 ? get.value(card, target) - 3 : 6 - get.value(card, target);
+							})
 							.set('target', target)
 							.forResult();
 						if (result2.bool) {
@@ -8562,23 +8744,10 @@ const skills = {
 						return;
 					} else {
 						function processAI(button) {
-							const { player: player3, target: target2 } = get.event();
-							const targetCards2 = target2.getCards("h");
-							const chosenCards = ui.selected.buttons.map((buttonx) => buttonx.link);
-							const targetChosen = chosenCards.filter((card2) => targetCards2.includes(card2));
-							const card = button.link;
-							const owner = get.owner(card);
-							const val = get.value(card) || 1;
-							if (owner == target2) {
-								if (targetChosen.length > 1) {
-									return 0;
-								}
-								if (targetChosen.length == 0 || player3.hp > 3) {
-									return val;
-								}
-								return 2 * val;
-							}
-							return 7 - val;
+							const { player, target } = get.event();
+							const stored = target.getExpansions("feileishen_yzs");
+							if (stored.includes(button.link)) return ui.selected.buttons.length ? 0 : 100;
+							return get.attitude(player, target) > 0 ? 10 - get.value(button.link, target) : get.value(button.link, target);
 						}
 
 						let dialog = [];
@@ -8633,6 +8802,14 @@ const skills = {
 	},
 	//黑暗骑士
 	yeya_yzs: {
+		chooseMark(button) {
+			const player = get.player(), card = button.link;
+			const black = get.color(card) == "black";
+			const same = _status._yzsStorm == (black ? "BulletStorm" : "WaterStorm");
+			const revealed = player.getExpansions("yeya_yzs").includes(card);
+			return (same ? 4 : 0) + (revealed ? 2 + get.number(card) / 5 : 0) +
+				(black && player.hasSha() && player.getCardUsable("sha") < 1 ? 3 : 0);
+		},
 		async remove(player, card) {
 			if (Array.isArray(card)) card = card[0];
 			let bool = card.hasGaintag("yeya_yzs");
@@ -8739,24 +8916,7 @@ const skills = {
 				async content(event, trigger, player) {
 					while (player.countExpansions("yeya_yzs") + player.countExpansions("yeya_yzs_down") > Math.max(player.hp,0)) {
 						let result = await player.chooseButton(["夜鸦", `你需移去1张【鸦印】`, player.getExpansions("yeya_yzs").concat(player.getExpansions("yeya_yzs_down"))], true)
-							.set("ai", button => {
-								if (_status._yzsStorm == "BulletStorm") {
-									if (get.color(button) == "black") return 3;
-									return 5;
-								} else if (_status._yzsStorm == "WaterStorm") {
-									if (get.color(button) == "red") return 3;
-									if (player.hasSha() && player.getCardUsable("sha") < 1) return 4;
-									return 0;
-								} else {
-									if (get.color(button) == "black") {
-										if (player.hasSha() && player.getCardUsable("sha") < 1) return 4;
-										return 2;
-									} else if (get.color(button) == "red") {
-										return 5;
-									}
-									return 1;
-								}
-							})
+							.set("ai", lib.skill.yeya_yzs.chooseMark)
 							.set("selectButton", 1)
 							.forResult()
 						if (!result.bool) return;
@@ -8821,7 +8981,7 @@ const skills = {
 			event.result = { bool: false };
 			let result = await player.chooseButton(["夜鸦", `你可将1张【鸦印】翻面`, player.getExpansions("yeya_yzs_down")], false)
 				.set("selectButton", 1)
-				.set("ai",button=>get.number(button))
+				.set("ai", button => get.number(button.link) || 1)
 				.forResult()
 			if (result.bool) {
 				event.result = {
@@ -8866,6 +9026,7 @@ const skills = {
 				.set("filterTarget", (card, player, target) => {
 					return !target.hasSkill("hidden_yzs");
 				})
+				.set("ai", target => lib.skill.pipan_yzs.ai.result.player(get.player(), target))
 				.forResult()
 			if (!target.bool) {
 				return;
@@ -8908,24 +9069,7 @@ const skills = {
 			while (player.countExpansions("yeya_yzs") + player.countExpansions("yeya_yzs_down")>0) {
 				let result = await player.chooseButton(["夜鸦", `你需移去1张【鸦印】`, player.getExpansions("yeya_yzs").concat(player.getExpansions("yeya_yzs_down"))], true)
 					.set("selectButton", 1)
-					.set("ai", button => {
-						if (_status._yzsStorm == "BulletStorm") {
-							if (get.color(button) == "black") return 3;
-							return 5;
-						} else if (_status._yzsStorm == "WaterStorm") {
-							if (get.color(button) == "red") return 3;
-							if (player.hasSha() && player.getCardUsable("sha") < 1) return 4;
-							return 0;
-						} else {
-							if (get.color(button) == "black") {
-								if (player.hasSha() && player.getCardUsable("sha") < 1) return 4;
-								return 2;
-							} else if (get.color(button) == "red") {
-								return 5;
-							}
-							return 1;
-						}
-					})
+					.set("ai", lib.skill.yeya_yzs.chooseMark)
 					.forResult()
 				if (!result.bool) break;
 				await lib.skill.yeya_yzs.remove(player, result.links);
@@ -8940,10 +9084,12 @@ const skills = {
 			order: 8,
 			result: {
 				player(player, target) {
-					return -2/player.hp
-				},
-				target(player, target) {
-					return -target.countCards("h") / 2;
+					if (!target || get.attitude(player, target) >= 0) return 0;
+					const attacks = target.countCards("h") / 2, guards = player.countCards("hs", "shan") + (player.hujia || 0);
+					const risk = Math.max(0, attacks - guards);
+					if (risk >= player.hp) return -10;
+					const marks = player.countExpansions("yeya_yzs") + 0.5 * player.countExpansions("yeya_yzs_down");
+					return marks + attacks / 2 - risk * 1.5 - 1;
 				}
 			}
 		}

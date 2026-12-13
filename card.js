@@ -3446,22 +3446,27 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 							.set("ignoreCard", player.hasSkill("shizhongjian_yzs_skill", null, false))
 							.set("complexCard", true)
 							.set("ai", function (card) {
-								var evt = _status.event.getTrigger();
-								if (get.attitude(evt.player, evt.targets[0]) < 0) {
-									if (evt.player.needsToDiscard()) {
-										return 15 - get.value(card);
-									}
-									if (evt.baseDamage + evt.extraDamage >= Math.min(2, evt.targets[0].hp)) {
-										return 8 - get.value(card);
-									}
-									return 5 - get.value(card);
-								}
-								return -1;
+								const evt = get.event().getTrigger(), player = get.player();
+								const damage = (evt.baseDamage ?? 1) + (evt.extraDamage || 0);
+								const targets = evt.targets || [];
+								const benefit = targets.reduce((sum, t) => sum + get.damageEffect(t, player, player, evt.card.nature), 0);
+								if (benefit <= 0) return 0;
+								const lethal = targets.some(t => get.attitude(player, t) < 0 && t.hp + t.hujia === damage + 1);
+								const store = player.hasSkill("yzs_jianyou") && player.getStorage("yzs_jianyou") === "shizhongjian_yzs";
+								if (get.position(card) === "j") return 12;
+								return (lethal ? 9 : store || player.needsToDiscard() ? 7 : 5) - get.value(card, player);
 							})
 							.set("chooseonly", true)
 							.forResult()
 					} else {
-						event.result = await player.chooseBool(prompt).forResult();
+						const targets = trigger.targets || [];
+						const damage = (trigger.baseDamage ?? 1) + (trigger.extraDamage || 0);
+						const lethal = targets.some(t => get.attitude(player, t) < 0 && t.hp + t.hujia === damage &&
+							get.damageEffect(t, player, player, trigger.card.nature) > 0);
+						const benefit = targets.reduce((sum, t) => sum + get.damageEffect(t, player, player, trigger.card.nature), 0);
+						const draw = player.hasSkill("yzs_jianyou") && player.getStorage("yzs_jianyou") === "shizhongjian_yzs" ? 3 : 2;
+						event.result = await player.chooseBool(prompt).set("choice", !lethal && !player.hasSkillTag("nogain") &&
+							(benefit <= 0 || benefit < draw * 3 && player.countCards("h") <= player.getHandcardLimit())).forResult();
 					}
 				},
 				async content(event, trigger, player) {
@@ -3703,18 +3708,14 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 						.set("filterButton", function (button) {
 							return true
 						})
-						.set("ai", () => {
-							return get.event().choice;
+						.set("ai", button => {
+							const player = get.player();
+							const hand = player.countCards("h");
+							const heal = button.link === "one" ? 1 : button.link === "two" ? 2 : Math.max(0, 2 - player.hp);
+							const draw = button.link === "one" ? 3 : button.link === "two" ? 1 : Math.max(0, 4 - hand);
+							return Math.min(heal, player.getDamagedHp()) * (player.hp <= 1 ? 2.5 : 1.8) +
+								(player.hasSkillTag("nogain") ? 0 : draw);
 						})
-						.set(
-							"choice",
-							(() => {
-								const player = get.event().player
-								if (player.hp <= 1 && player.countCards("h") < 3) return "three";
-								if (player.getDamagedHp(true) <= 1) return "one";
-								return "two"
-							})()
-						)
 						.forResult();
 					if (!result.bool) return
 					if (result.links[0] == "one") {
@@ -3834,21 +3835,26 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 							return true
 						})
 						.set("ai", button => {
-							let v = 0;
-							if (button.link == "FireStorm") {
-								v += 0.1
-							} else if (button.link == "ThunderStorm") {
-								v += 0.08
-							} else if (button.link == "WaterStorm") {
-								v += 0.2
-							} else if (button.link == "IceStorm") {
-								v += 0.4
-							} else if (button.link == "BulletStorm") {
-								v += 0.2
-							} else if (button.link == "WindStorm") {
-								v += 0.33
-							} else v += 0.8;
-							return Math.random() + v;
+							const player = get.player();
+							const list = game.filterPlayer();
+							const score = storm => {
+								let value = 0;
+								for (const t of list) {
+									const side = Math.sign(get.attitude(player, t));
+									if (storm === "WaterStorm" && t.isDamaged()) value += side * (t.hp <= 1 ? 4 : 1.5);
+									if (storm === "BulletStorm" && !t.hasSkillTag("nodamage")) value -= side * (t.hp + t.hujia <= 1 ? 6 : 1);
+									if (storm === "IceStorm") value += side * Math.sign(t.countCards("h") - t.getHandcardLimit());
+									if (storm === "FireStorm" || storm === "ThunderStorm") {
+										const fire = storm === "FireStorm";
+										if (t.isLinked()) value -= side;
+										if (t.hasSkillTag(fire ? "nofire" : "nothunder")) value += side * 2;
+										if (fire && t.getEquip("tengjia")) value -= side * 2;
+									}
+								}
+								if (storm === "WindStorm" && player.countCards("h") <= 2) value += 1;
+								return value;
+							};
+							return score(button.link) - score(_status._yzsStorm);
 						})
 						.forResult();
 					if (!result.bool) {
@@ -4264,6 +4270,23 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 			},
 			//铁拳
 			IronFist_yzs_skill: {
+				// 铁拳、钢甲共用。下一张牌可触发极限格斗时优先补牌，其次对齐敌人的距离。
+				rangeAI(button) {
+					const player = get.player(), plus = button.link === "add";
+					const range = Math.max(1, player.getAttackRange() + (plus ? 1 : -1));
+					const used = player.getHistory("useCard").length + player.getHistory("respond").length;
+					let value = 0;
+					if (player.hasSkill("ExFighting_yzs") && player.countCards("h")) {
+						if (range === used + 1) value += 5 + range;
+						else if (range > used && range <= used + player.countCards("h")) value += 2;
+					}
+					for (const target of game.filterPlayer(t => t !== player && get.attitude(player, t) < 0)) {
+						const distance = get.distance(player, target);
+						if (distance === range) value += target.hp <= 2 ? 3 : 2;
+						if (distance <= range) value++;
+					}
+					return value - range * 0.15 + (plus ? 0.01 : 0);
+				},
 				priority: 2,
 				audio: "ExFighting_yzs",
 				equipSkill: true,
@@ -4281,7 +4304,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 						.set("filterButton", button => {
 							return true;
 						})
-						.set("ai", button => Math.random())
+						.set("ai", lib.skill.IronFist_yzs_skill.rangeAI)
 						.set("forced", true)
 						.set("selectButton", 1)
 						.forResult();
@@ -4331,6 +4354,10 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 					if (get.distance(player, event.source) == range) return true;
 					return false;
 				},
+				check(event, player) {
+					if (event.num <= 0) return false;
+					return event.num >= player.hp + player.hujia || get.damageEffect(player, event.source, player, event.nature) <= 0;
+				},
 				async content(event, trigger, player) {
 					trigger.num--;
 					let result = await player
@@ -4338,7 +4365,7 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 						.set("filterButton", button => {
 							return true;
 						})
-						.set("ai", button => Math.random())
+						.set("ai", lib.skill.IronFist_yzs_skill.rangeAI)
 						.set("forced", true)
 						.set("selectButton", 1)
 						.forResult();
@@ -4516,6 +4543,12 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 			//		game.log(num)
 					if (player.countMark("yzs_PP") < 2) return false;
 					return true;
+				},
+				check(event, player) {
+					const cost = 2 ** player.countMark("yzs_wuxiaxian_wuxian_skill_mark");
+					const pp = player.countMark("yzs_PP");
+					if (event.num <= 0 || pp < cost) return false;
+					return event.num >= player.hp + player.hujia || event.num >= 2 || player.hp <= 2 || pp - cost >= 2;
 				},
 				async content(event, trigger, player) {
 					const num = Math.pow(2, player.countMark("yzs_wuxiaxian_wuxian_skill_mark"))
