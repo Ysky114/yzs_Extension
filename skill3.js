@@ -4019,6 +4019,151 @@ const skills = {
 	},
 	//圣白莲
 	chaoren_yzs: {
+		FillEffect: player => lib.skill.chaoren_yzs.playValues?.(player),
+		attributes: {
+			chaoren_yzs_SPSX: "手牌上限",
+			chaoren_yzs_MPS: "摸牌数",
+			chaoren_yzs_JGJL: "进攻距离",
+			chaoren_yzs_CSS: "出【杀】数",
+			chaoren_yzs_FYJL: "防御距离",
+			chaoren_yzs_XYS: "【杀】需响应数",
+		},
+		colors: {
+			chaoren_yzs_SPSX: "#ffdf78", chaoren_yzs_MPS: "#fff3bd",
+			chaoren_yzs_JGJL: "#ffbb56", chaoren_yzs_CSS: "#ff9e4b",
+			chaoren_yzs_FYJL: "#ffd192", chaoren_yzs_XYS: "#fff9d9",
+		},
+		lotus({ ctx, tau, ease, ring, glow, star }, t, color) {
+			const bloom = ease(t / 0.29), pulse = Math.sin(t * tau * 2);
+			// 卡图背后的日轮与金线，从莲心向外展开。
+			ctx.save();
+			ctx.scale(0.66 + bloom * 0.34, 0.66 + bloom * 0.34);
+			glow(0, 0, 158 + pulse * 5, "#ff8e0af2");
+			glow(0, 0, 115, "#fff5af");
+			ring(0, 0, 103, "#ffe79bde", 1.5);
+			ring(0, 0, 109, "#ffd467b8", 1);
+			ctx.save();
+			ctx.rotate(t * 0.32);
+			ctx.beginPath();
+			for (let i = 0; i < 72; i++) {
+				const a = i * tau / 72, r = 99 + (i % 3 ? 5 : 16 + 7 * Math.sin(i + t * tau));
+				ctx.moveTo(79 * Math.cos(a), 79 * Math.sin(a));
+				ctx.lineTo(r * Math.cos(a), r * Math.sin(a));
+			}
+			ctx.strokeStyle = "#ffeca9bc";
+			ctx.lineWidth = 1.2;
+			ctx.stroke();
+			ctx.restore();
+			// 外层琥珀瓣先展开，内层象牙金瓣错开半瓣，金线沿瓣尖收束。
+			for (let layer = 0; layer < 2; layer++) {
+				const open = ease((t - layer * 0.075) / 0.24);
+				const radius = (layer ? 89 : 116) * (0.56 + open * 0.44) + 3 * pulse;
+				ctx.save();
+				ctx.rotate(layer ? tau / 16 - t * 0.21 : t * 0.21);
+				const glaze = ctx.createRadialGradient(0, 0, 18, 0, 0, radius);
+				glaze.addColorStop(0, "#fffbe5");
+				glaze.addColorStop(0.52, layer ? "#ffda68d9" : "#ee8c0ca3");
+				glaze.addColorStop(0.86, layer ? "#a44d09a8" : "#7e3607a3");
+				glaze.addColorStop(1, "#ffcb50");
+				for (let i = 0; i < 8; i++) {
+					ctx.rotate(tau / 8);
+					ctx.beginPath();
+					ctx.moveTo(0, -10);
+					ctx.bezierCurveTo(-55, -radius * 0.53, -17, -radius * 0.7, 0, -radius);
+					ctx.bezierCurveTo(17, -radius * 0.7, 55, -radius * 0.53, 0, -10);
+					ctx.fillStyle = glaze;
+					ctx.fill();
+					ctx.strokeStyle = layer ? "#fffcdc" : "#ffdc74";
+					ctx.lineWidth = 1.8;
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.moveTo(0, -radius * 0.35);
+					ctx.quadraticCurveTo(-22, -radius * 0.57, 0, -radius * 0.89);
+					ctx.quadraticCurveTo(22, -radius * 0.57, 0, -radius * 0.35);
+					ctx.strokeStyle = "#fff0aecc";
+					ctx.lineWidth = 1;
+					ctx.stroke();
+					star(0, -radius, 6 + pulse * 2, 0, "#fffce1", 4, 0.28);
+				}
+				ctx.restore();
+			}
+			// 悬浮的金箔向上翻转，外围星火依次闪亮。
+			for (let i = 0; i < 12; i++) {
+				const a = i * tau / 12 - t * 0.7, light = 0.5 + 0.5 * Math.cos(t * tau * 3 + 5 * i);
+				const r = 117 + 10 * light;
+				star(r * Math.cos(a), r * Math.sin(a), 2 + 7 * light, a, "#fffbd4", 4, 0.22);
+				const u = (i * 0.37 + t * 0.73) % 1;
+				ctx.save();
+				ctx.globalAlpha *= Math.sin(u * Math.PI);
+				ctx.translate((i % 2 ? 1 : -1) * (89 + 31 * Math.sin(i + t * 4)), 125 - 250 * u);
+				ctx.rotate(Math.sin(t * tau + i) * 0.74);
+				const height = 0.5 + 3.4 * Math.abs(Math.cos(t * 8 + i));
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 10, height, 0, 0, tau);
+				ctx.fillStyle = color;
+				ctx.fill();
+				ring(0, 0, 10, "#fff9dc", 1.4, height);
+				ctx.restore();
+			}
+			ctx.restore();
+		},
+		playValues(player) {
+			// 各项标记已由 markSkill 同步。先保存本次实际填入的值，避免随后选择 +2 改写动画。
+			const skill = lib.skill.chaoren_yzs;
+			const keys = player.storage.chaoren_yzs?.slice(0, 2 + player.countMark("chaoren_yzs_num"));
+			if (!keys?.length) return;
+			const rows = keys.map(key => [skill.attributes[key], player.countMark(key), skill.colors[key]]);
+			const step = 250, duration = 1600 + step * (rows.length - 1);
+			// 仅在本机记录动画结束时间，快速操作时让【游行圣】接续播放，不暂停结算。
+			skill.fillUntil ??= new WeakMap();
+			skill.fillUntil.set(player, performance.now() + duration - 160);
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], duration, (fx, t) => {
+				const { ctx, ease, glow, star } = fx;
+				skill.lotus(fx, t, "#ffcc59");
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				for (let i = 0; i < rows.length; i++) {
+					const [name, value, color] = rows[i];
+					const elapsed = t * duration - step * i;
+					if (elapsed <= 0) break;
+					const reveal = ease(elapsed / 240), stamp = ease((elapsed - 80) / 235);
+					const flash = Math.sin(Math.PI * stamp);
+					ctx.save();
+					ctx.globalAlpha *= reveal;
+					ctx.translate((reveal - 1) * 37, (i - (rows.length - 1) / 2) * 36);
+					ctx.beginPath();
+					ctx.moveTo(-94, 0);
+					ctx.lineTo(-79, -16);
+					ctx.lineTo(77, -16);
+					ctx.lineTo(93, 0);
+					ctx.lineTo(77, 16);
+					ctx.lineTo(-79, 16);
+					ctx.closePath();
+					ctx.fillStyle = "#381c09fa";
+					ctx.fill();
+					ctx.strokeStyle = color;
+					ctx.lineWidth = 1.5;
+					ctx.stroke();
+					star(-76, 0, 8, 0, color, 4, 0.46);
+					star(-76, 0, 4, 0, "#fffdf3", 4);
+					ctx.fillStyle = "#fff9df";
+					ctx.font = 'bold 17px "Microsoft YaHei", sans-serif';
+					ctx.fillText(name, -13, 1, 111);
+					ctx.translate(62 + (1 - stamp) * 33, 0);
+					glow(0, 0, 21 + 13 * flash, color + "89");
+					ctx.scale(stamp * (1 + flash * 0.4), stamp * (1 + flash * 0.4));
+					ctx.fillStyle = color;
+					ctx.fillRect(-14, -14, 28, 28);
+					ctx.strokeStyle = "#fff5cf";
+					ctx.lineWidth = 1;
+					ctx.strokeRect(-13, -13, 26, 26);
+					ctx.fillStyle = "#351706";
+					ctx.font = "bold 24px Georgia, serif";
+					ctx.fillText(String(value), 0, 1, 25);
+					ctx.restore();
+				}
+			});
+		},
 		group: ["chaoren_yzs_draw", "chaoren_yzs_shanreq"],
 		subSkill: {
 			draw: {
@@ -4094,15 +4239,10 @@ const skills = {
 				player.setMark(player.storage.chaoren_yzs[cur], Math.max(result.number, 1), false);
 				cur++;
 			}
+			player.playEffectOL(lib.skill.chaoren_yzs.FillEffect);
 			if (!player.hasSkill("youxingsheng_yzs")) return;
-			const map = {
-				chaoren_yzs_SPSX: `手牌上限`,
-				chaoren_yzs_MPS: `摸牌数`,
-				chaoren_yzs_JGJL: `进攻距离`,
-				chaoren_yzs_CSS: `出【杀】数`,
-				chaoren_yzs_FYJL: `防御距离`,
-				chaoren_yzs_XYS: `【杀】需响应数`,
-			}
+			const map = lib.skill.chaoren_yzs.attributes;
+			const pilgrim = lib.skill.youxingsheng_yzs;
 			if (numOf6 > 0) player.logSkill("chaoren_yzs_name2")
 			for (let i = 1; i <= numOf6; i++) {
 				let storage = player.storage.youxingsheng_yzs;
@@ -4135,18 +4275,20 @@ const skills = {
 					.forResult();
 				if (!result.bool) {
 					player.addMark("chaoren_yzs_num", 1, false)
+					player.playEffectOL(pilgrim.DiceEffect);
 				} else {
 					if (storage.length) {
 						player.storage.youxingsheng_yzs = player.storage.youxingsheng_yzs.filter(i => i != result.links[0])
 						player.markSkill("youxingsheng_yzs")
 						player.storage.chaoren_yzs.push(result.links[0])
 						player.markSkill("chaoren_yzs")
+						player.playEffectOL(player.storage.youxingsheng_yzs.length ? pilgrim.UnlockEffect : pilgrim.CompleteEffect);
 					} else {
 						player.addMark(result.links[0], 2, false);
+						player.playEffectOL(pilgrim.BoostEffects[result.links[0]]);
 					}
 				}
 			}
-			player.playEffectOL(lib.skill.GodgivenSwordsmanship_yzs.Effect);
 			if (lib.config.background_audio) {
 				game.yzs_playAudio("effect", "recover");
 			}
@@ -4169,6 +4311,102 @@ const skills = {
 		},
 	},
 	youxingsheng_yzs: {
+		DiceEffect: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "dice"),
+		UnlockEffect: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "unlock"),
+		CompleteEffect: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "complete"),
+		BoostEffects: {
+			chaoren_yzs_SPSX: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_SPSX"),
+			chaoren_yzs_MPS: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_MPS"),
+			chaoren_yzs_CSS: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_CSS"),
+			chaoren_yzs_JGJL: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_JGJL"),
+			chaoren_yzs_FYJL: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_FYJL"),
+			chaoren_yzs_XYS: player => lib.skill.youxingsheng_yzs.playUpgrade?.(player, "boost", "chaoren_yzs_XYS"),
+		},
+		playUpgrade(player, mode, key) {
+			const skill = lib.skill.chaoren_yzs;
+			const dice = mode === "dice", complete = mode === "complete", boost = mode === "boost";
+			if (!dice && !boost) key = player.storage.chaoren_yzs.at(-1);
+			const value = boost ? player.countMark(key) : 0;
+			const wait = Math.max(0, (skill.fillUntil?.get(player) || 0) - performance.now());
+			skill.fillUntil?.delete(player);
+			const duration = complete ? 2580 : 1580;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], duration + wait, (fx, t) => {
+				const { ctx, tau, ease, glow, ring, star } = fx;
+				const ms = (duration + wait) * t - wait;
+				if (ms <= 0) return;
+				// 最后一项入列时先显示属性，再由金莲展开永久加成。之后每次投掷不重复播放。
+				const permanent = complete && ms >= 1020;
+				const time = permanent ? ms - 1020 : ms;
+				const open = ease(time / 245), color = permanent ? "#fff1a4" : dice ? "#ffce62" : skill.colors[key];
+				ctx.globalAlpha *= open * ease((duration - ms) / 290);
+				ctx.scale(0.7 + 0.3 * open, 0.7 + 0.3 * open);
+				skill.lotus(fx, ms / duration, color);
+				ctx.save();
+				if (complete && !permanent) ctx.globalAlpha *= ease((1020 - ms) / 160);
+				glow(0, -24, 72, color + "b5");
+				if (dice) {
+					// 旋转骰子与新的一枚骰子分开。
+					for (const side of [-1, 1]) {
+						ctx.save();
+						ctx.translate(side * 24 * open, -28 + side * 5);
+						ctx.rotate(side * (0.26 + 1.3 * (1 - open)));
+						ctx.fillStyle = side < 0 ? "#8d4009" : "#fff4c5";
+						ctx.fillRect(-19, -19, 38, 38);
+						ctx.strokeStyle = side < 0 ? "#ffecad" : "#9b4d0a";
+						ctx.lineWidth = 2;
+						ctx.strokeRect(-19, -19, 38, 38);
+						ctx.fillStyle = side < 0 ? "#ffdf78" : "#532401";
+						for (const x of [-9, 9]) {
+							for (const y of [-10, 0, 10]) {
+								ctx.beginPath();
+								ctx.arc(x, y, 3.3, 0, tau);
+								ctx.fill();
+							}
+						}
+						ctx.restore();
+					}
+				} else {
+					ring(0, -27, 34, "#733309", 5);
+					ring(0, -27, 34, color, 2.4);
+					ring(0, -27, 29, "#fff6d6");
+					if (permanent) {
+						for (let i = 0; i < 16; i++) {
+							const a = i * tau / 16 + time * 0.001;
+							const r = 39 + 62 * ease(time / 880);
+							star(Math.cos(a) * r, Math.sin(a) * r - 27, 5 + i % 3, a, color, 4, 0.24);
+						}
+					}
+					ctx.fillStyle = "#492004";
+					ctx.beginPath();
+					ctx.arc(0, -27, 28, 0, tau);
+					ctx.fill();
+					ctx.fillStyle = color;
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.font = 'bold 28px "Microsoft YaHei", sans-serif';
+					ctx.fillText(permanent ? "+1" : boost ? "+2" : "新", 0, -26);
+				}
+				const caption = permanent ? "永久投掷 +1" : dice ? "骰子 +1" : skill.attributes[key];
+				ctx.fillStyle = "#351b08fa";
+				ctx.fillRect(-82, 14, 164, 35);
+				ctx.fillStyle = color;
+				ctx.fillRect(-82, 14, 164, 1.5);
+				ctx.fillRect(-82, 48, 164, 1.5);
+				for (const side of [-1, 1]) star(side * 82, 31, 8, 0, "#fff6c4", 4, 0.44);
+				ctx.fillStyle = color;
+				ctx.font = 'bold 19px "Microsoft YaHei", sans-serif';
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.fillText(caption, 0, 32, 150);
+				if (boost) {
+					ctx.fillStyle = "#351b08fa";
+					ctx.fillRect(-45, 51, 90, 25);
+					ctx.fillStyle = "#fff5d2";
+					ctx.fillText((value - 2) + " → " + value, 0, 64, 85);
+				}
+				ctx.restore();
+			});
+		},
 		nobracket: true,
 		locked: true,
 		init: function (player, skill) {
@@ -4190,6 +4428,158 @@ const skills = {
 	},
 	//摩多罗隐歧奈
 	ReverseInvoker_yzs: {
+		RoundEffect: (player, target) => lib.skill.ReverseInvoker_yzs.playDoor?.(player, target, "round"),
+		// 有两张牌时按最终置底顺序分别绘制，不把红黑混合当成同一种颜色。
+		BottomEffects: {
+			black: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["black"]),
+			red: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["red"]),
+			black_black: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["black", "black"]),
+			black_red: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["black", "red"]),
+			red_black: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["red", "black"]),
+			red_red: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "bottom", ["red", "red"]),
+		},
+		GainEffect: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "gain", ["black"]),
+		StopEffect: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "stop", ["red"]),
+		playDoor(player, target, mode, colors = []) {
+			const round = mode === "round", fail = mode === "fail", convert = mode === "convert";
+			const bottom = mode === "bottom", stop = mode === "stop", prophecy = mode === "prophecy";
+			const red = colors.includes("red"), black = colors.includes("black");
+			const gold = "#ffdc83", light = red && !black ? "#ff795c" : black && !red ? "#9eaaff" : gold;
+			const aura = fail ? "#eb285a" : round ? "#ffad26" : red && !black ? "#fc353e" : "#855cff";
+			const duration = round ? 1620 : bottom || mode === "gain" ? 1140 : 1440;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], duration, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const { x, y } = ends[0] || { x: 0, y: 0 };
+				const form = ease(t / 0.22), shut = ease((t - (stop || fail ? 0.24 : 0.71)) / 0.23);
+				const open = ease((t - 0.06) / 0.28) * (1 - shut);
+				ctx.save();
+				ctx.translate(x, y + (bottom ? 23 : 0));
+				ctx.scale(0.74 + form * 0.26, 0.5 + form * 0.5);
+				// 星幕藏在门后，门扇从中间打开，边框和门环随透视收窄。
+				glow(0, 0, 122, aura + "ae");
+				ctx.fillStyle = "#1b113b";
+				ctx.fillRect(-42, -60, 84, 120);
+				glow(0, 5, 66, aura + "a0");
+				for (let i = 0; i < 19; i++) {
+					const a = i * 2.4 + t, r = 12 + i % 5 * 6;
+					star(r * Math.cos(a), 1.53 * r * Math.sin(a), 2.8 + Math.sin(i + 12 * t), a, "#fffaca", 4, 0.22);
+				}
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.translate(side * 42, 0);
+					ctx.transform(-side * (1 - 0.82 * open), 0.24 * open, 0, 1, 0, 0);
+					ctx.fillStyle = (convert && side === 1) || red && !black ? "#952941" : "#392867";
+					ctx.fillRect(0, -60, 42, 120);
+					ctx.lineWidth = 2;
+					ctx.strokeStyle = gold;
+					ctx.strokeRect(1, -60, 40, 120);
+					ctx.strokeRect(6, -51, 30, 102);
+					for (const dy of [-35, 35]) star(21, dy, 10, 0, light, 4, 0.5);
+					ring(28, 6, 6, gold, 2.5);
+					star(28, -1, 5, 0, "#fff6ab", 4);
+					ctx.restore();
+				}
+				for (const dy of [-63, 63]) {
+					ctx.fillStyle = "#492445";
+					ctx.fillRect(-50, dy - 4, 100, 8);
+					ctx.lineWidth = 2;
+					ctx.strokeStyle = gold;
+					ctx.strokeRect(-50, dy - 4, 100, 8);
+					for (const side of [-1, 1]) star(side * 51, dy, 8, 0, gold, 4);
+				}
+				if (round) {
+					// 轮初开门，十二道刻度与指针标出额外回合。
+					const turn = ease((t - 0.15) / 0.49);
+					ring(0, 0, 78, "#ffda78aa", 2);
+					for (let i = 0; i < 12; i++) {
+						const a = (i / 12 + turn * 0.25) * tau;
+						star(78 * Math.cos(a), 78 * Math.sin(a), i % 3 ? 6 : 10, a, gold, 4);
+					}
+					ctx.rotate(turn * tau);
+					ctx.scale(open, open);
+					ring(0, 0, 31, gold, 2);
+					ctx.beginPath();
+					ctx.moveTo(0, -25);
+					ctx.lineTo(0, 0);
+					ctx.lineTo(16, 9);
+					ctx.lineWidth = 4;
+					ctx.strokeStyle = "#fffcda";
+					ctx.stroke();
+					star(0, 0, 8, 0, gold, 4);
+				} else if (fail || stop) {
+					// 红牌归底时合门上锁。预言落空时封印碎裂，印记落在原持有者身上。
+					glow(0, 0, 55 * shut, aura);
+					ctx.scale(shut, shut);
+					if (fail) {
+						ctx.beginPath();
+						ctx.moveTo(9, -66);
+						ctx.lineTo(-19, -25);
+						ctx.lineTo(16, 15);
+						ctx.lineTo(-10, 68);
+						ctx.lineWidth = 5;
+						ctx.strokeStyle = "#ffd7da";
+						ctx.stroke();
+						for (let i = 0; i < 13; i++) {
+							const a = i * tau / 13, r = (68 + i % 3 * 11) * shut;
+							star(r * Math.cos(a), r * Math.sin(a), 10, a, "#ff476a", 4, 0.26);
+						}
+						ctx.fillStyle = "#7b163c";
+						ctx.fillRect(-22, -9, 44, 18);
+						ctx.fillStyle = "#fff4ef";
+						ctx.fillRect(-17, -4, 34, 8);
+					} else {
+						ctx.rotate(tau / 8);
+						ctx.fillStyle = "#c02134";
+						ctx.fillRect(-18, -18, 36, 36);
+						ctx.strokeStyle = gold;
+						ctx.strokeRect(-18, -18, 36, 36);
+						star(0, 0, 16, 0, "#fff5cb", 4, 0.53);
+					}
+				}
+				ctx.restore();
+				if (round || fail) return;
+				// 置底的牌向下没入门内，获得的牌反向升起，预言则由施术者飞向目标。
+				const cards = convert ? ["gold"] : colors;
+				for (let i = 0; i < cards.length; i++) {
+					const dark = cards[i] === "black", sun = cards[i] === "red";
+					const ink = dark ? "#16112d" : sun ? "#c22a43" : "#543283";
+					const edge = dark ? "#b6ceff" : sun ? "#ffaf86" : gold;
+					const u = ease((t - 0.1 - i * 0.06) / 0.58);
+					const scale = bottom ? 1 - ease((t - 0.47 - i * 0.06) / 0.25) : stop ? 1 - shut : form;
+					if (scale <= 0) continue;
+					ctx.save();
+					if (prophecy) ctx.translate(x * u, y * u - 62 * Math.sin(u * Math.PI));
+					else if (bottom) ctx.translate((2 * i + 1 - cards.length) * (29 - 11 * u), -77 + u * 110);
+					else if (convert || stop) ctx.translate(0, -42 * (1 - form));
+					else ctx.translate(0, 24 - 91 * u);
+					ctx.rotate(convert ? tau * u : (1 - u) * (i ? 0.32 : -0.32));
+					ctx.scale(scale, scale);
+					glow(0, 0, 47, edge + "b6");
+					ctx.fillStyle = ink;
+					ctx.fillRect(-18, -26, 36, 52);
+					ctx.strokeStyle = edge;
+					ctx.lineWidth = 2;
+					ctx.strokeRect(-18, -26, 36, 52);
+					ctx.strokeRect(-14, -22, 28, 44);
+					if (dark) {
+						ctx.beginPath();
+						ctx.arc(0, 0, 10, 0, tau);
+						ctx.fillStyle = edge;
+						ctx.fill();
+						ctx.beginPath();
+						ctx.arc(4, -4, 9, 0, tau);
+						ctx.fillStyle = ink;
+						ctx.fill();
+					} else star(0, 0, 13, t * 2, "#fff6bb", sun ? 8 : 4, 0.48);
+					if (prophecy || convert) {
+						for (let k = 0; k < 9; k++) {
+							const a = k * tau / 9 + 3 * t;
+							star(53 * Math.cos(a), 53 * Math.sin(a), 6, a, edge, 4, 0.3);
+						}
+					}
+					ctx.restore();
+				}
+			});
+		},
 		locked:true,
 		nobracket: true,
 		group: ["ReverseInvoker_yzs_round", "ReverseInvoker_yzs_renew", "ReverseInvoker_yzs_gain"],
@@ -4252,6 +4642,7 @@ const skills = {
 					if (event.cards.length) await player.discard(event.cards);
 					if (event.targets.length) {
 						await event.targets[0].addSkill("ReverseInvoker_yzs_targeted")
+						player.playEffectOL(lib.skill.ReverseInvoker_yzs.RoundEffect, event.targets[0]);
 						await event.targets[0].phase("ReverseInvoker_yzs");
 						await event.targets[0].turnOver();
 					}
@@ -4289,11 +4680,14 @@ const skills = {
 					while (true) {
 						const card = get.bottomCards(1, true)[0]
 						await player.showCards(card, `秘仪【逆向呼神者】`, true, false);
-						if (get.color(card, player) == "red") {
+						const color = get.color(card, player);
+						if (color == "red") {
+							player.playEffectOL(lib.skill.ReverseInvoker_yzs.StopEffect);
 							card.fix();
 							ui.cardPile.appendChild(card);
 							return;
 						};
+						if (color == "black") player.playEffectOL(lib.skill.ReverseInvoker_yzs.GainEffect);
 						await player.gain(card, "gain2")
 					}
 				}
@@ -4329,6 +4723,8 @@ const skills = {
 			const moved = resultx.moved[0];
 			if (moved.length) {
 				await trigger.player.lose(moved, ui.cardPile);
+				const effect = lib.skill.ReverseInvoker_yzs.BottomEffects[moved.map(card => get.color(card)).join("_")];
+				if (effect) trigger.player.playEffectOL(effect);
 			}
 			if (!event.cards.some(card => get.color(card) != "black")) {
 				await trigger.player.draw(event.cards.length);
@@ -4336,6 +4732,10 @@ const skills = {
 		}
 	},
 	houhukuangyan_yzs: {
+		FailEffect: (player, target) => lib.skill.ReverseInvoker_yzs.playDoor?.(player, target, "fail"),
+		ConvertEffect: player => lib.skill.ReverseInvoker_yzs.playDoor?.(player, null, "convert"),
+		BlackEffect: (player, target) => lib.skill.ReverseInvoker_yzs.playDoor?.(player, target, "prophecy", ["black"]),
+		RedEffect: (player, target) => lib.skill.ReverseInvoker_yzs.playDoor?.(player, target, "prophecy", ["red"]),
 		locked: true,
 		nobracket: true,
 		group: ["houhukuangyan_yzs_yuyan2","houhukuangyan_yzs_zhuanhuan"],
@@ -4391,6 +4791,7 @@ const skills = {
 					return !event.delayEffect && event.card.name == "xianzheyuyan_yzs";
 				},
 				async content(event, trigger, player) {
+					player.playEffectOL(lib.skill.houhukuangyan_yzs.FailEffect, trigger.player);
 					await trigger.player.loseHp();
 				},
 			},
@@ -4419,6 +4820,7 @@ const skills = {
 				async precontent(event, trigger, player) {
 					player.markSkill("houhukuangyan_yzs_zhuanhuan")
 					player.logSkill("houhukuangyan_yzs_zhuanhuan");
+					player.playEffectOL(lib.skill.houhukuangyan_yzs.ConvertEffect);
 					player.changeZhuanhuanji(event.name.slice(4));
 					await player.turnOver();
 				},
@@ -4470,7 +4872,11 @@ const skills = {
 		async content(event, trigger, player) {
 			event.cards = get.bottomCards();
 			await player.useCard(event.cards, { name: "xianzheyuyan_yzs", isCard: false }, event.targets[0]);
-			if (get.color(event.cards[0]) == "black") {
+			const color = get.color(event.cards[0]);
+			const prophecy = lib.skill.houhukuangyan_yzs;
+			if (color == "red") player.playEffectOL(prophecy.RedEffect, event.targets[0]);
+			if (color == "black") {
+				player.playEffectOL(prophecy.BlackEffect, event.targets[0]);
 				await player.loseHp();
 				player.addTempSkill("houhukuangyan_yzs_ban");
 			}
@@ -5942,6 +6348,126 @@ const skills = {
 	},
 	//二岩猯藏
 	danmubianhua_yzs: {
+		SuitEffects: {
+			heart: player => lib.skill.danmubianhua_yzs.playChange?.(player, "♥"),
+			diamond: player => lib.skill.danmubianhua_yzs.playChange?.(player, "♦"),
+			spade: player => lib.skill.danmubianhua_yzs.playChange?.(player, "♠"),
+			club: player => lib.skill.danmubianhua_yzs.playChange?.(player, "♣"),
+		},
+		ReviveEffect: player => lib.skill.danmubianhua_yzs.playChange?.(player),
+		// 取卡图的松绿、朱红与金霞。霞纹从两侧游入，化叶向外散去。
+		autumn({ ctx, tau, ease, glow, ring, star }, t) {
+			const gold = "#ffd37a", red = "#ad3331", ink = "#441d24", jade = "#17654c", paper = "#fff1bc";
+			const leaf = (x, y, angle, size, color) => {
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.rotate(angle);
+				ctx.scale(size, size);
+				ctx.beginPath();
+				ctx.moveTo(-13, 0);
+				ctx.quadraticCurveTo(-4, -16, 17, -2);
+				ctx.quadraticCurveTo(2, 13, -13, 0);
+				ctx.fillStyle = color;
+				ctx.fill();
+				ctx.strokeStyle = gold;
+				ctx.lineWidth = 1.3;
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(-18, 1);
+				ctx.lineTo(11, -2);
+				ctx.moveTo(-6, 0);
+				ctx.lineTo(0, -5);
+				ctx.moveTo(1, -1);
+				ctx.lineTo(6, 2);
+				ctx.stroke();
+				ctx.restore();
+			};
+			const open = ease(t / 0.26);
+			glow(0, 0, 119 * open, "#f37b27a3");
+			for (const side of [-1, 1]) {
+				ctx.save();
+				ctx.scale(side, side);
+				ctx.translate(38 + (1 - open) * 50 - t * 22, -55);
+				ctx.beginPath();
+				ctx.moveTo(61, -10);
+				ctx.lineTo(-39, -10);
+				ctx.arc(-39, -3, 7, -tau / 4, tau / 4, true);
+				ctx.lineTo(53, 4);
+				ctx.arc(53, 11, 7, -tau / 4, tau / 4);
+				ctx.lineTo(7, 18);
+				ctx.lineWidth = 7;
+				ctx.strokeStyle = "#ffce69c9";
+				ctx.stroke();
+				ctx.restore();
+			}
+			for (let i = 0; i < 12; i++) {
+				const a = tau * i / 12 + 1.7 * t, r = 71 + 17 * Math.sin(i * 2 + t * 6) + 42 * ease((t - 0.66) / 0.34);
+				const x = r * Math.cos(a), y = r * Math.sin(a);
+				if (i % 2) star(x, y, 7, a + t, paper, 4, 0.23);
+				else leaf(x, y, a + 4 * t, open * 0.84, i % 4 ? jade : red);
+			}
+			return { gold, red, ink, jade, paper, leaf };
+		},
+		playChange(player, suit) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], suit ? 1330 : 1660, (fx, t) => {
+				const { ctx, tau, ease, glow, ring } = fx;
+				const { gold, red, ink, jade, paper, leaf } = lib.skill.danmubianhua_yzs.autumn(fx, t);
+				const rise = ease(t / 0.3);
+				if (suit) {
+					const drop = ease((t - 0.61) / 0.36);
+					const color = suit === "♥" || suit === "♦" ? red : "#173e35";
+					ctx.translate(0, 26 - 32 * rise + 91 * drop);
+					ctx.rotate(-0.46 * (1 - rise) + 0.43 * drop);
+					ctx.scale(rise * (1 - 0.64 * drop), rise);
+					ctx.fillStyle = color;
+					ctx.fillRect(-35, -47, 70, 94);
+					ctx.strokeStyle = gold;
+					ctx.lineWidth = 3;
+					ctx.strokeRect(-35, -47, 70, 94);
+					ctx.lineWidth = 1;
+					ctx.strokeRect(-30, -42, 60, 84);
+					ctx.fillStyle = paper;
+					ctx.beginPath();
+					ctx.arc(0, 0, 26, 0, tau);
+					ctx.fill();
+					ctx.fillStyle = color;
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.font = 'bold 42px "Segoe UI Symbol", serif';
+					ctx.fillText(suit, 0, 2, 41);
+					leaf(18, -39, -0.6, 1.15, jade);
+					leaf(-18, 39, 2.54, 1.15, jade);
+					return;
+				}
+				// 复活时，狸面从烟霞中升起，额上的化叶落定。
+				ctx.translate(0, 51 - rise * 51 - 4 * Math.sin(t * tau));
+				ctx.scale(rise, rise);
+				glow(0, 0, 85, "#ffed93");
+				ring(0, 0, 58 + t * 24, gold, 2);
+				const oval = (x, y, w, h, a, color) => {
+					ctx.beginPath();
+					ctx.ellipse(x, y, w, h, a, 0, tau);
+					ctx.fillStyle = color;
+					ctx.fill();
+				};
+				for (const side of [-1, 1]) {
+					oval(32 * side, -29, 17, 18, 0, ink);
+					oval(32 * side, -29, 10, 11, 0, red);
+				}
+				oval(0, 0, 51, 42, 0, gold);
+				oval(0, 0, 48, 39, 0, "#b9592b");
+				oval(0, 11, 46, 28, 0, paper);
+				for (const side of [-1, 1]) {
+					oval(21 * side, -1, 22, 13, 0.46 * side, ink);
+					oval(19 * side, -2, 8, 3.8, -0.36 * side, gold);
+					oval(19 * side, -2, 2, 4, 0, ink);
+					oval(26 * side, 18, 8, 2.6, -0.3 * side, red);
+				}
+				oval(0, 13, 8, 6, 0, ink);
+				const land = ease((t - 0.12) / 0.35);
+				leaf(4, -87 + land * 54, 2.2 - land * 2.4, 1.75, jade);
+			});
+		},
 		group: ["danmubianhua_yzs_discard", "danmubianhua_yzs_revive", "danmubianhua_yzs_cancel"],
 		subSkill: {
 			discard: {
@@ -5997,6 +6523,11 @@ const skills = {
 				},
 				async content(event, trigger, player) {
 					await player.showHandcards()
+					if (event.cards.length) {
+						const suit = event.cost_data?.[0] || get.suit(event.cards[0], player);
+						const effect = lib.skill.danmubianhua_yzs.SuitEffects[suit];
+						if (effect) player.playEffectOL(effect);
+					}
 					await player.modedDiscard(event.cards);
 					trigger.cancel();
 				}
@@ -6025,6 +6556,7 @@ const skills = {
 					let hp = lib.character[player.name].hp
 					if (!hp) hp = player.maxHp
 					await player.reviveEvent(hp);
+					player.playEffectOL(lib.skill.danmubianhua_yzs.ReviveEffect);
 					let maxHp = lib.character[player.name].maxHp
 					if (maxHp) {
 						player.maxHp = maxHp;
@@ -6140,6 +6672,70 @@ const skills = {
 		priority: -1,
 	},
 	niaoshouxihua_yzs: {
+		Effect: (player, target) => lib.skill.niaoshouxihua_yzs.playScroll?.(player, target),
+		playScroll(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1620, (fx, t) => {
+				const { ctx, ends, tau, ease } = fx, end = ends[0] || { x: 0, y: 0 };
+				const fly = ease(t / 0.3), open = ease((t - 0.14) / 0.27) * (1 - ease((t - 0.78) / 0.22));
+				ctx.translate(end.x * fly, end.y * fly - 44 * Math.sin(Math.PI * fly));
+				const { gold, red, ink, jade, paper } = lib.skill.danmubianhua_yzs.autumn(fx, t);
+				ctx.rotate(-0.12 + 0.26 * (1 - fly));
+				const w = 80 * open;
+				ctx.fillStyle = paper;
+				ctx.fillRect(-w, -42, 2 * w, 84);
+				ctx.fillStyle = jade;
+				for (const side of [-1, 1]) ctx.fillRect(-w, side * 36 - 3, 2 * w, 6);
+				// 卷轴仅绘墨兔飞鸟，观看手牌时不广播牌面或数量。
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(-w, -33, 2 * w, 66);
+				ctx.clip();
+				for (let i = 0; i < 3; i++) {
+					const x = 7 + i * 19 + 15 * (t - 0.5), y = i % 2 ? -23 : -13;
+					const wing = y - 5 - 5 * Math.sin(t * 16 + i);
+					ctx.beginPath();
+					ctx.moveTo(x - 10, wing);
+					ctx.quadraticCurveTo(x - 4, wing - 1, x, y);
+					ctx.quadraticCurveTo(x + 4, wing - 1, x + 10, wing);
+					ctx.strokeStyle = ink;
+					ctx.lineWidth = 2.6;
+					ctx.stroke();
+				}
+				ctx.save();
+				const hop = Math.sin(Math.PI * ease((t - 0.28) / 0.45));
+				ctx.translate(-60 + ease((t - 0.16) / 0.65) * 75, 14 - hop * 12);
+				ctx.rotate(-0.16 * hop);
+				ctx.fillStyle = ink;
+				for (const [x, y, rx, ry, a] of [
+					[0, 0, 21, 12, -0.1], [17, -8, 11, 10, 0], [-21, -4, 6, 6, 0],
+					[11, -22, 4, 14, -0.45], [4, -18, 4, 15, -1.02],
+					[16, 6, 14, 3.5, 0.2], [-11 - hop * 11, 10, 16, 3.5, -0.25 * hop],
+				]) {
+					ctx.beginPath();
+					ctx.ellipse(x, y, rx, ry, a, 0, tau);
+					ctx.fill();
+				}
+				ctx.fillStyle = gold;
+				ctx.beginPath();
+				ctx.arc(20, -10, 2, 0, tau);
+				ctx.fill();
+				ctx.restore();
+				ctx.fillStyle = red;
+				ctx.fillRect(46, 5, 21, 21);
+				ctx.fillStyle = paper;
+				ctx.font = 'bold 16px SimSun, serif';
+				ctx.fillText("画", 48, 21);
+				ctx.restore();
+				for (const side of [-1, 1]) {
+					ctx.fillStyle = gold;
+					ctx.fillRect(side * w - 5, -51, 10, 102);
+					ctx.fillStyle = ink;
+					ctx.fillRect(side * w - 4, -43, 8, 86);
+					ctx.fillStyle = red;
+					ctx.fillRect(side * w - 2, -40, 4, 80);
+				}
+			});
+		},
 		group: ["niaoshouxihua_yzs_zhashu"],
 		subSkill: {
 			zhashu: {
@@ -6208,7 +6804,7 @@ const skills = {
 				},
 				sourceSkill: "niaoshouxihua_yzs",
 				filter(event, player) {
-					return player.getExpansions("xinpojun2").length > 0;
+					return player.getExpansions("niaoshouxihua_yzs_effect").length > 0;
 				},
 				async content(event, trigger, player) {
 					var cards = player.getExpansions("niaoshouxihua_yzs_effect");
@@ -6288,6 +6884,7 @@ const skills = {
 		async content(event, trigger, player) {
 			player.yzs_removePP()
 			const target = event.target
+			player.playEffectOL(lib.skill.niaoshouxihua_yzs.Effect, target);
 			let next;
 			let dialog = [];
 			function filterButton(button) {
@@ -6378,6 +6975,114 @@ const skills = {
 		},
 	},
 	manyuefuwu_yzs: {
+		TotemEffect: player => lib.skill.manyuefuwu_yzs.playDance?.(player, null, "totem"),
+		PhaseEffect: (player, target) => lib.skill.manyuefuwu_yzs.playDance?.(player, target, "phase"),
+		FavorEffect: (player, target) => lib.skill.manyuefuwu_yzs.playDance?.(player, target, "favor"),
+		playDance(player, target, mode) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1560, (fx, t) => {
+				const { ctx, ends, tau, ease, glow, ring, star } = fx;
+				const end = ends[0] || { x: 0, y: 0 };
+				const u = ease(t / 0.31), rise = ease((t - 0.12) / 0.26);
+				ctx.translate(end.x * u, end.y * u - 38 * Math.sin(u * Math.PI));
+				const { gold, red, ink, jade, paper } = lib.skill.danmubianhua_yzs.autumn(fx, t);
+				ctx.scale(u, u);
+				glow(0, -8, 99, "#ffb139");
+				ctx.fillStyle = "#ffe392";
+				ctx.beginPath();
+				ctx.arc(0, -8, 61, 0, tau);
+				ctx.fill();
+				ring(0, -8, 67, paper, 2);
+				ctx.translate(0, 52 - 44 * rise);
+				ctx.scale(rise, rise);
+				if (mode === "totem") {
+					// 绒毯图腾取手鞠的金线与菊纹，悬穗随球身摇摆。
+					ctx.rotate(0.18 * Math.sin(t * tau * 2));
+					ctx.fillStyle = red;
+					ctx.fillRect(-5, 43, 10, 28);
+					ctx.fillStyle = gold;
+					ctx.fillRect(-7, 51, 14, 5);
+					ctx.beginPath();
+					ctx.arc(0, 0, 46, 0, tau);
+					ctx.fillStyle = ink;
+					ctx.fill();
+					ring(0, 0, 46, gold, 3);
+					ctx.rotate(t * 2);
+					for (let i = 0; i < 12; i++) {
+						ctx.rotate(tau / 12);
+						ctx.beginPath();
+						ctx.moveTo(0, -6);
+						ctx.quadraticCurveTo(-15, -25, 0, -43);
+						ctx.quadraticCurveTo(15, -25, 0, -6);
+						ctx.fillStyle = i % 2 ? jade : red;
+						ctx.fill();
+						ctx.strokeStyle = gold;
+						ctx.lineWidth = 1.7;
+						ctx.stroke();
+					}
+					star(0, 0, 22, 0, paper, 12, 0.41);
+					ring(0, 0, 6, red, 5);
+				} else if (mode === "phase") {
+					// 太鼓击响两次，鼓面和声波一同脉动。
+					const beat = (t * 3) % 1, pulse = Math.sin(beat * Math.PI);
+					ctx.save();
+					ctx.globalAlpha *= 1 - beat;
+					ring(0, 0, 49 + 68 * beat, gold, 5);
+					ring(0, 0, 39 + 65 * beat, red, 2);
+					ctx.restore();
+					ctx.scale(1 + pulse * 0.1, 1 + pulse * 0.1);
+					ctx.rotate(-0.16);
+					ctx.fillStyle = red;
+					ctx.fillRect(-43, -14, 86, 40);
+					for (const y of [25, -15]) {
+						ctx.beginPath();
+						ctx.ellipse(0, y, 43, 26, 0, 0, tau);
+						ctx.fillStyle = y > 0 ? red : paper;
+						ctx.fill();
+						ring(0, y, 43, ink, 4, 26);
+					}
+					for (let i = -3; i <= 3; i++) {
+						const x = 42 * Math.sin(i * 0.44), y = 25 * Math.cos(i * 0.44);
+						ctx.fillStyle = gold;
+						ctx.fillRect(x - 2, y - 10, 4, 29);
+					}
+					for (const side of [-1, 1]) {
+						ctx.beginPath();
+						ctx.moveTo(48 * side, -58);
+						ctx.lineTo(12 * side, -14 - pulse * 22);
+						ctx.strokeStyle = ink;
+						ctx.lineWidth = 9;
+						ctx.stroke();
+						ctx.strokeStyle = gold;
+						ctx.lineWidth = 5;
+						ctx.stroke();
+					}
+					star(0, -15, 22 * (1 - pulse), t, red, 6, 0.4);
+				} else {
+					// 松绿色祈愿签，点明降低的是下次投掷的要求。
+					ctx.rotate(0.1 * Math.sin(t * tau * 2));
+					ctx.fillStyle = jade;
+					ctx.fillRect(-37, -52, 74, 99);
+					ctx.strokeStyle = ink;
+					ctx.lineWidth = 3;
+					ctx.strokeRect(-37, -52, 74, 99);
+					ctx.strokeStyle = gold;
+					ctx.lineWidth = 1.5;
+					ctx.strokeRect(-32, -47, 64, 89);
+					ctx.fillStyle = paper;
+					ctx.fillRect(-14, -39, 28, 28);
+					for (const i of [-1, 1]) {
+						ctx.beginPath();
+						ctx.arc(6 * i, -25 + 6 * i, 3.2, 0, tau);
+						ctx.fillStyle = red;
+						ctx.fill();
+					}
+					ctx.textAlign = "center";
+					ctx.fillStyle = gold;
+					ctx.font = "bold 34px Georgia, serif";
+					ctx.fillText("−2", 0, 28, 56);
+				}
+			});
+		},
 		group: ["manyuefuwu_yzs_totem", "manyuefuwu_yzs_phaseUse"],
 		subSkill: {
 			totem: {
@@ -6389,6 +7094,7 @@ const skills = {
 				async content(event, trigger, player) {
 					let result = await player.yzs_throw(6).forResult();
 					if (result.bool) {
+						player.playEffectOL(lib.skill.manyuefuwu_yzs.TotemEffect);
 						player.addMark("Totem_yzs");
 					}
 				}
@@ -6407,6 +7113,7 @@ const skills = {
 				async content(event, trigger, player) {
 					let result = await player.yzs_throw(6).forResult();
 					if (result.bool) {
+						player.playEffectOL(lib.skill.manyuefuwu_yzs.PhaseEffect, event.target);
 						var next = event.target.phaseUse();
 						next.skill = "manyuefuwu_yzs_phaseUse"
 						await next;
@@ -6511,6 +7218,7 @@ const skills = {
 		async content(event, trigger, player) {
 			player.yzs_removePP()
 			event.target.addSkill("manyuefuwu_yzs_effect")
+			player.playEffectOL(lib.skill.manyuefuwu_yzs.FavorEffect, event.target);
 			const evt = event.getParent(2);
 			if (evt.name == "chooseToUse") {
 				evt.goto(0);

@@ -1744,6 +1744,124 @@ const skills = {
 	},
 	//灵乌路空
 	NuclearHeat_yzs: {
+		ResetEffect: player => lib.skill.NuclearHeat_yzs.playHeat?.(player, null, "reset"),
+		DrawEffect: (player, target) => lib.skill.NuclearHeat_yzs.playHeat?.(player, target, "draw"),
+		RecoverEffect: player => lib.skill.NuclearHeat_yzs.playHeat?.(player, null, "recover"),
+		// 三叶核印与白热焰舌，供环流器和地底太阳共用。
+		nucleus({ ctx, tau, ring }, x, y, r, angle) {
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(angle);
+			ctx.fillStyle = "#ffe86b";
+			ctx.beginPath();
+			ctx.arc(0, 0, r, 0, tau);
+			ctx.fill();
+			ring(0, 0, r, "#fffed3", 1.6);
+			ctx.fillStyle = "#42121e";
+			ctx.beginPath();
+			ctx.arc(0, 0, r * 0.17, 0, tau);
+			ctx.fill();
+			for (let i = 0; i < 3; i++) {
+				ctx.rotate(tau / 3);
+				ctx.beginPath();
+				ctx.arc(0, 0, r * 0.86, 0, tau / 6);
+				ctx.arc(0, 0, r * 0.29, tau / 6, 0, true);
+				ctx.closePath();
+				ctx.fill();
+			}
+			ctx.restore();
+		},
+		flame({ ctx }, x, y, angle, length, width, bend) {
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(angle);
+			ctx.scale(width, length);
+			for (const color of ["#ff3212", "#ffae18", "#fff8af"]) {
+				ctx.fillStyle = color;
+				ctx.beginPath();
+				ctx.moveTo(-0.49, 0);
+				ctx.bezierCurveTo(-0.78, -0.43, bend - 0.12, -0.5, bend, -1);
+				ctx.quadraticCurveTo(bend + 0.3, -0.66, 0.23, -0.31);
+				ctx.lineTo(0.52, -0.46);
+				ctx.quadraticCurveTo(0.8, 0.37, -0.49, 0);
+				ctx.fill();
+				ctx.scale(0.63, 0.72);
+			}
+			ctx.restore();
+		},
+		coreCard(fx, x, y, angle, size) {
+			const { ctx, glow } = fx;
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(angle);
+			ctx.scale(size, size);
+			glow(0, 0, 44, "#ff5a08bf");
+			ctx.fillStyle = "#641026";
+			ctx.fillRect(-17, -25, 34, 50);
+			ctx.lineWidth = 2.3;
+			ctx.strokeStyle = "#ffab24";
+			ctx.strokeRect(-17, -25, 34, 50);
+			ctx.lineWidth = 1;
+			ctx.strokeStyle = "#ffe486";
+			ctx.strokeRect(-14, -22, 28, 44);
+			lib.skill.NuclearHeat_yzs.nucleus(fx, 0, 0, 10, 0);
+			ctx.restore();
+		},
+		playHeat(player, target, mode) {
+			const { nucleus, coreCard, flame } = lib.skill.NuclearHeat_yzs;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1420, (fx, t) => {
+				const { ctx, ends, tau, ease, glow, ring, star } = fx;
+				const open = ease(t / 0.26), end = ends[0] || { x: 0, y: 0 };
+				// 可能同时触发三项，循环箭头在外圈，补牌向上，回复在下方。
+				if (mode === "reset") {
+					const r = 83 * open;
+					ring(0, 0, r * 0.9, "#ff892479", 1);
+					ctx.rotate(t * tau * 0.8);
+					for (let i = 0; i < 2; i++) {
+						ctx.rotate(Math.PI);
+						ctx.beginPath();
+						ctx.arc(0, 0, r, -2.56, 0);
+						ctx.lineWidth = 11;
+						ctx.strokeStyle = "#ff4a11d9";
+						ctx.stroke();
+						ctx.lineWidth = 4;
+						ctx.strokeStyle = "#fff57f";
+						ctx.stroke();
+						ctx.fillStyle = "#fff9b3";
+						ctx.beginPath();
+						ctx.moveTo(r - 14, -5);
+						ctx.lineTo(r + 14, -5);
+						ctx.lineTo(r, 19);
+						ctx.fill();
+						nucleus(fx, 0, -r, 15 * open, t * 5);
+					}
+				} else if (mode === "draw") {
+					const u = ease(t / 0.38);
+					ctx.translate(end.x * u, end.y * u + 29 - 63 * u);
+					for (let i = -1; i <= 1; i++) {
+						const x = i * 31 * open, y = i * i * 9;
+						flame(fx, x, y + 15, i * 0.27, 57 + 7 * Math.cos(18 * t + i), 21, i * 0.3);
+						coreCard(fx, x, y, i * 0.29, open);
+					}
+				} else {
+					ctx.translate(0, 44 - 21 * open);
+					ctx.scale(open, open);
+					glow(0, 0, 90, "#ffae0dca");
+					for (let i = -2; i <= 2; i++) {
+						flame(fx, i * 14, 16, i * 0.25, 56 - Math.abs(i) * 10 + 7 * Math.sin(17 * t + i), 24, Math.sin(t * 12 + i) * 0.4);
+					}
+					for (let i = 0; i < 10; i++) {
+						const u = (i / 10 + t) % 1;
+						star(Math.sin(i * 4.2) * 54, 35 - 102 * u, 7 * (1 - u), t, "#ffe854", 4, 0.2);
+					}
+					ctx.fillStyle = "#fffce2";
+					ctx.shadowColor = "#b02908";
+					ctx.shadowBlur = 5;
+					ctx.fillRect(-21, -6, 42, 12);
+					ctx.fillRect(-6, -21, 12, 42);
+				}
+			});
+		},
 		locked: true,
 		forced: true,
 		priority: -2,
@@ -1761,11 +1879,14 @@ const skills = {
 			if (!trigger.player.countCards("h")) {
 				var stat = player.getStat().skill;
 				delete stat.Tokamak_yzs;
+				player.playEffectOL(lib.skill.NuclearHeat_yzs.ResetEffect);
 			}
 			if (trigger.source && trigger.source == player && trigger.player.countCards("h") < 3) {
+				player.playEffectOL(lib.skill.NuclearHeat_yzs.DrawEffect, trigger.player);
 				await trigger.player.draw(3 - trigger.player.countCards("h"))
 			}
 			if (trigger.player == player && trigger.num > 0) {
+				player.playEffectOL(lib.skill.NuclearHeat_yzs.RecoverEffect);
 				await player.recover(trigger.num)
 			}
 		},
@@ -1774,6 +1895,50 @@ const skills = {
 		}
 	},
 	Tokamak_yzs: {
+		AttackEffect: (player, target) => lib.skill.Tokamak_yzs.playOrbit?.(player, target, true),
+		DiscardEffect: player => lib.skill.Tokamak_yzs.playOrbit?.(player, null, false),
+		playOrbit(player, target, attack) {
+			const { coreCard, flame, nucleus } = lib.skill.NuclearHeat_yzs;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], attack ? 1420 : 1220, (fx, t) => {
+				const { ctx, ends, tau, ease, glow, ring, star } = fx;
+				const u = ease((t - 0.13) / 0.53), open = ease(t / 0.21);
+				const end = ends[0] || { x: 0, y: 0 };
+				const arc = (v) => ({ x: end.x * v, y: end.y * v - (ends.length ? 55 : 24) * Math.sin(Math.PI * v) });
+				const center = arc(u);
+				if (attack) {
+					for (let i = 14; i > 0; i--) {
+						const v = ease((t - 0.13 - i * 0.015) / 0.53);
+						const { x, y } = arc(v);
+						glow(x, y, (35 - 1.8 * i) * open, "#ff4b10cb");
+						star(x, y + 8 * Math.sin(16 * t + i), 11 - i * 0.7, t, "#ffda40", 4, 0.4);
+					}
+					ctx.translate(center.x, center.y);
+				}
+				const r = (attack ? 49 + 24 * u : 83 - 40 * u) * open;
+				glow(0, 0, r * 1.65, attack ? "#ff5d08cf" : "#ff7c00c9");
+				// 交叉磁环围绕等离子体高速转动。弃牌时磁环收束成一枚核印。
+				for (let i = 0; i < 3; i++) {
+					ctx.save();
+					ctx.rotate(i * tau / 3 + t * 1.84);
+					const a = t * 11 + i * 0.7;
+					ring(0, 0, r, attack ? "#ff9928" : "#80f9f7", 2, r * 0.37);
+					const x = r * Math.cos(a), y = 0.37 * r * Math.sin(a);
+					glow(x, y, 17, "#ffeb67");
+					star(x, y, 10, a, "#fffbc2", 4, 0.4);
+					ctx.restore();
+				}
+				if (attack) {
+					for (let i = -1; i <= 1; i++) {
+						flame(fx, 12 * i, 13, i * 0.35, open * (60 - Math.abs(i) * 16 + 7 * Math.cos(19 * t)), 25, Math.sin(15 * t + i) * 0.4);
+					}
+					nucleus(fx, 0, 2, 14 * open, t * 8);
+				} else {
+					const compress = ease((t - 0.5) / 0.26);
+					coreCard(fx, 0, (open - 1) * 77, t * 1.9 - 1, open * (1 - compress));
+					nucleus(fx, 0, 0, 26 * compress, t * 5);
+				}
+			});
+		},
 		group: ["Tokamak_yzs_add"],
 		subSkill: {
 			add: {
@@ -1794,6 +1959,7 @@ const skills = {
 				async content(event, trigger, player) {
 					event.cards = trigger.name == "chooseToDiscard" ? trigger.result.cards : trigger.cards;
 					if (!event.cards || !event.cards.length) return;
+					if (trigger.name === "chooseToDiscard") player.playEffectOL(lib.skill.Tokamak_yzs.DiscardEffect);
 					let next = player.addToExpansion(event.cards, player, "giveAuto", false)
 					next.gaintag.add("Tokamak_yzs")
 					await next
@@ -1823,6 +1989,9 @@ const skills = {
 		viewAs: {
 			name: "huogong",
 			isCard: true,
+		},
+		onuse(result, player) {
+			player.playEffectOL(lib.skill.Tokamak_yzs.AttackEffect, result.targets?.[0]);
 		},
 		viewAsFilter(player) {
 			return true
@@ -1916,6 +2085,72 @@ const skills = {
 		},
 	},
 	SubterraneanSun_yzs: {
+		DiscardEffect: (player, target) => lib.skill.SubterraneanSun_yzs.playSun?.(player, target, "discard"),
+		FuelEffect: player => lib.skill.SubterraneanSun_yzs.playSun?.(player, null, "fuel"),
+		DamageEffect: (player, target) => lib.skill.SubterraneanSun_yzs.playSun?.(player, target, "burst"),
+		playSun(player, target, mode) {
+			const burst = mode === "burst", fuel = mode === "fuel";
+			const { coreCard, flame, nucleus } = lib.skill.NuclearHeat_yzs;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], burst ? 1710 : 1180, (fx, t) => {
+				const { ctx, ends, tau, ease, glow, ring, star } = fx;
+				const end = ends[0] || { x: 0, y: 0 };
+				const open = ease(t / 0.24), consume = ease((t - 0.19) / 0.56);
+				ctx.translate(end.x, end.y);
+				if (!burst) {
+					// 拖入一张牌或投入三枚【核】，以不同的轨迹落入日冕。
+					const r = (fuel ? 36 : 52) * open;
+					const y = fuel ? 0 : 34;
+					glow(0, y, 105 * open, "#ff4705bf");
+					ctx.beginPath();
+					ctx.ellipse(0, y, r, r * (fuel ? 1 : 0.38), 0, 0, tau);
+					ctx.fillStyle = "#290a15";
+					ctx.fill();
+					for (let i = 0; i < 12; i++) {
+						const a = i * tau / 12 + t * 5;
+						const x = Math.cos(a) * r, h = Math.sin(a) * r * (fuel ? 1 : 0.38);
+						flame(fx, x, y + h, fuel ? a + tau / 4 : x * 0.008, (21 + 10 * Math.cos(17 * t + i)) * open, 15 * open, 0.59);
+					}
+					ring(0, y, r, "#fff27d", 2.5, r * (fuel ? 1 : 0.38));
+					if (fuel) {
+						for (let i = 0; i < 3; i++) {
+							const a = i * tau / 3 + consume * 2.3 - tau / 4;
+							const distance = 111 - 98 * consume;
+							const x = distance * Math.cos(a), y = distance * Math.sin(a);
+							glow(x, y, 34, "#ffe568e8");
+							nucleus(fx, x, y, 16 * open, a);
+						}
+					} else coreCard(fx, 0, -60 + 94 * consume, t - 0.51, open * (1.3 - 1.24 * consume * consume));
+					const heat = ease((t - 0.56) / 0.22);
+					glow(0, y, heat * 80, "#ff6900");
+					star(0, y, heat * 40, t, "#fff5b2", 8, 0.23);
+					return;
+				}
+				// 四花色齐备后，暗日坍缩，日珥爆发，炽白日核在实际分配伤害的角色处亮起。
+				const ignite = ease((t - 0.2) / 0.28), wave = ease((t - 0.3) / 0.52);
+				const r = (27 + 23 * ignite + 3 * Math.sin(22 * t)) * open;
+				glow(0, 0, 153 * open, "#ff2300d9");
+				ctx.save();
+				ctx.globalAlpha *= 1 - wave;
+				ring(0, 0, 40 + wave * 110, "#ffea9b", 8 - 6 * wave);
+				ctx.restore();
+				for (let i = 0; i < 22; i++) {
+					const a = i * tau / 22 + 0.71 * t;
+					const size = (23 + i % 4 * 7 + 14 * Math.sin(t * 18 + i)) * open;
+					flame(fx, r * Math.cos(a), r * Math.sin(a), a + tau / 4, size, 20, 0.54 + 0.37 * Math.sin(i * 4 + 11 * t));
+					const eject = 42 + (52 + i % 4 * 12) * wave;
+					star(eject * Math.cos(a), eject * Math.sin(a), (4 + i % 6) * ignite, a, i % 2 ? "#ffa530" : "#fff8ab", 4, 0.28);
+				}
+				ctx.beginPath();
+				ctx.arc(0, 0, r, 0, tau);
+				ctx.fillStyle = "#370914";
+				ctx.fill();
+				ring(0, 0, r, "#ffe666", 3.5);
+				glow(0, 0, ignite * 103, "#ff4711");
+				glow(0, 0, ignite * 65, "#ffc12c");
+				star(0, 0, 52 * ignite, t * 1.33, "#fffbdf", 8, 0.36);
+				nucleus(fx, 0, 0, 20 * open, t * 3.5);
+			});
+		},
 		canMatch(player, suit) {
 			const suits = player.getExpansions("Tokamak_yzs").map(c => c.suit).filter(s => s != suit);
 			return new Set(suits).size >= 3;
@@ -2015,6 +2250,8 @@ const skills = {
 				}, { once: true });
 			}, player);
 			game.trySkillAudio("rw_bagua_skill");
+			const sun = lib.skill.SubterraneanSun_yzs;
+			player.playEffectOL(sun.DiscardEffect, event.targets[0]);
 			await event.targets[0].loseToDiscardpile(event.cost_data);
 			let cardx = player.getExpansions("Tokamak_yzs")
 			let result2 = await player.chooseButton(["你可：依次将任意角色1张牌和3张【核】置入弃牌堆", `${get.translation(get.suit(event.cost_data[0]))}若这四张牌花色各不相同，你分配1点火焰伤害并重复此流程`, cardx])
@@ -2023,6 +2260,7 @@ const skills = {
 				.set("card", event.cost_data[0])
 				.forResult()
 			if (!result2.bool) return;
+			player.playEffectOL(sun.FuelEffect);
 			await player.loseToDiscardpile(result2.links);
 			let cards = event.cost_data.concat(result2.links);
 			if (cards.length != 4) return;
@@ -2044,6 +2282,7 @@ const skills = {
 			if (!target2.bool) {
 				return;
 			}
+			player.playEffectOL(sun.DamageEffect, target2.targets[0]);
 			await target2.targets[0].damage("fire")
 			while (true) {
 				event.result = {
@@ -2074,6 +2313,7 @@ const skills = {
 				if (!event.result.bool) return;
 
 				game.trySkillAudio("rw_bagua_skill");
+				player.playEffectOL(sun.DiscardEffect, event.result.targets[0]);
 				await event.result.targets[0].loseToDiscardpile(event.result.cost_data);
 				let cardx = player.getExpansions("Tokamak_yzs")
 				let result2 = await player.chooseButton(["将3张【核】置入弃牌堆", `${get.translation(get.suit(event.result.cost_data[0]))}若这四张牌花色各不相同，你分配1点火焰伤害并重复此流程`, cardx])
@@ -2082,6 +2322,7 @@ const skills = {
 					.set("card", next.cards[0])
 					.forResult()
 				if (!result2.bool) return;
+				player.playEffectOL(sun.FuelEffect);
 				await player.loseToDiscardpile(result2.links);
 				let cards = event.result.cost_data.concat(result2.links);
 				if (cards.length != 4) return;
@@ -2104,6 +2345,7 @@ const skills = {
 				if (!target.bool) {
 					return;
 				}
+				player.playEffectOL(sun.DamageEffect, target.targets[0]);
 				await target.targets[0].damage("fire")
 			}
 		},
@@ -8435,6 +8677,95 @@ const skills = {
 	},
 	//禅院直哉
 	huizhen_yzs: {
+		ShatterEffect: function (player) {
+			// 各端在同一次广播中开始碎帧和音效，遵循本机的音效开关。
+			lib.skill.huizhen_yzs.playShatter?.(player);
+			if (lib.config.background_audio) game.yzs_playAudio("ext:一中杀/audio/skill/huizhen_yzs_shatter.mp3");
+		},
+		playShatter(player) {
+			// 沿画格四边取样。内外两层裂纹共享顶点，飞散前拼成一整块透明玻璃。
+			const edge = [
+				[-66, -81], [-41, -81], [-16, -81], [33, -81],
+				[66, -81], [66, -45], [66, 8], [66, 37],
+				[66, 81], [28, 81], [-7, 81], [-52, 81],
+				[-66, 81], [-66, 28], [-66, -4], [-66, -57],
+			];
+			const hit = [-8, -11];
+			const contour = (scale, offset) => edge.map(([x, y], i) => {
+				const k = scale + offset * Math.sin(23 * i + scale);
+				const bend = 0.044 * Math.cos(9 * i + 7 * scale);
+				return [hit[0] + (x - hit[0]) * k + y * bend, hit[1] + (y - hit[1]) * k - x * bend];
+			});
+			const inner = contour(0.24, 0.11), outer = contour(0.61, 0.17), shards = [];
+			const piece = (vertices, layer) => {
+				const x = vertices.reduce((sum, point) => sum + point[0], 0) / vertices.length;
+				const y = vertices.reduce((sum, point) => sum + point[1], 0) / vertices.length;
+				const i = shards.length;
+				const a = Math.atan2(y - hit[1], x - hit[0]) + 0.26 * Math.sin(5 * i);
+				const speed = 76 + 22 * layer + 36 * Math.sin(13 * i);
+				shards.push({
+					x, y, layer, points: vertices.map(([px, py]) => [px - x, py - y]),
+					dx: Math.cos(a) * speed, dy: Math.sin(a) * speed - 36,
+					spin: 3.4 * Math.sin(7 * i + 1), tilt: 2.6 + 2 * Math.cos(5 * i),
+				});
+			};
+			for (let i = 0; i < edge.length; i++) {
+				const j = (i + 1) % edge.length;
+				piece([hit, inner[i], inner[j]], 0);
+				piece([inner[i], outer[i], outer[j], inner[j]], 1);
+				piece([outer[i], edge[i], edge[j], outer[j]], 2);
+			}
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1480, ({ ctx, ease, glow, star }, t) => {
+				const flash = 1 - ease(t / 0.28);
+				// 一瞬定格，二十四个胶片齿孔随边框一同消隐。
+				ctx.globalAlpha = ease((1 - t) / 0.24);
+				ctx.save();
+				ctx.globalAlpha *= 1 - ease((t - 0.14) / 0.18);
+				ctx.fillStyle = "#09223c75";
+				ctx.fillRect(-66, -81, 132, 162);
+				ctx.strokeStyle = "#dfffff";
+				ctx.lineWidth = 2;
+				ctx.strokeRect(-66, -81, 132, 162);
+				for (const side of [-1, 1]) {
+					ctx.fillStyle = "#15233c";
+					ctx.fillRect(73 * side - 6, -81, 12, 162);
+					ctx.fillStyle = "#ffefb9";
+					for (let j = 0; j < 12; j++) ctx.fillRect(73 * side - 3.5, 13 * j - 75, 7, 6);
+				}
+				ctx.restore();
+				glow(...hit, 98 * flash, "#cafaffcf");
+				for (const shard of shards) {
+					const { x, y, layer, points, dx, dy, spin, tilt } = shard;
+					const crack = ease((t - layer * 0.032) / 0.06);
+					if (!crack) continue;
+					const flight = Math.max(0, (t - 0.135 - layer * 0.027) / 0.81);
+					const travel = flight * (1.7 - 0.7 * flight), face = Math.cos(tilt * flight);
+					ctx.save();
+					ctx.translate(x + dx * travel, y + dy * travel + 142 * flight * flight);
+					ctx.rotate(spin * travel);
+					ctx.scale(face, 1 - 0.44 * flight);
+					ctx.globalAlpha *= crack * (1 - 0.42 * flight);
+					ctx.beginPath();
+					for (const [px, py] of points) ctx.lineTo(px, py);
+					ctx.closePath();
+					ctx.fillStyle = face < 0 ? "#aaaafc83" : spin > 0 ? "#58cef564" : "#c6fbff45";
+					ctx.fill();
+					ctx.strokeStyle = "#abf6ff";
+					ctx.lineWidth = 1.3;
+					ctx.stroke();
+					// 翻转到侧面时高光增强，碎片之间留下深色裂隙。
+					ctx.beginPath();
+					ctx.moveTo(...points[0]);
+					ctx.lineTo(...points[1]);
+					ctx.strokeStyle = "#ffffff";
+					ctx.lineWidth = 1.3 + 3.5 * (1 - Math.abs(face));
+					ctx.stroke();
+					if (layer === 1 && Math.abs(face) < 0.48) star(0, 0, 9, spin, "#f5ffff", 4, 0.18);
+					ctx.restore();
+				}
+				star(...hit, 45 * flash, -0.2, "#ffffff", 8, 0.13);
+			});
+		},
 		aiPlan(player) {
 			const cards = player.getCards("h", card => get.number(card) > 0 && get.number(card) <= 13);
 			const playable = cards.filter(c => player.hasValueTarget(c, true, true))
@@ -8494,6 +8825,7 @@ const skills = {
 						player.unmarkSkill("huizhen_yzs")
 						player.removeTip("huizhen_yzs");
 						player.addTempSkill("huizhen_yzs_buff")
+						player.playEffectOL(lib.skill.huizhen_yzs.ShatterEffect);
 					}
 				}
 			},

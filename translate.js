@@ -1834,7 +1834,7 @@ const translates = {
 	choudie_yzs_disc_info:`持有者出牌阶段可移去任意张【碟】以检索等量张锦囊牌`,
 	miyu_yzs: `密语`,
 	miyu_yzs_info:`锁定技：你每回合使用或打出第质数张牌时摸1张牌。<br>
-    觉醒技：回合结束后，若你本局已使用过14张牌，你觉醒：你恢复全部体力、本局摸牌数+1、然后更换人物牌至${get.poptip({
+    觉醒技：回合结束后，若你本局已使用过14张牌，你觉醒：你恢复全部体力、然后更换人物牌至${get.poptip({
 		id: "character_CMoon_EnricoPucci_yzs",
 		name: "神父·新月",
 		type: "character",
@@ -1846,8 +1846,8 @@ const translates = {
 	Gravity_yzs: `重力`,
 	Gravity_yzs_info: `锁定技：每轮结束时，你执行额外回合。此回合内你使用牌无距离限制，且使用牌结算后可与其中1名目标角色交换座次。`,
 	Singularity_yzs: `奇点`,
-	Singularity_yzs_info: `觉醒技：你的回合结束时，若你无手牌：
-	恢复全部体力、本局摸牌数+1、更换人物牌至${get.poptip({
+	Singularity_yzs_info: `觉醒技：每回合结束时，若你无手牌：
+	恢复全部体力、更换人物牌至${get.poptip({
 		id: "character_MadeInHeaven_EnricoPucci_yzs",
 		name: "神父·天堂制造",
 		type: "character",
@@ -2148,7 +2148,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_zunzhi_info: `锁定技：你发动${get.poptip("yzs_chuanling")}时，弃置所有手牌。`,
 
 	yzs_LionHeart: `狮子心`,
-	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张手牌，若为红桃，令之+/-1，然后你摸1张牌；否则本技能本回合失效。`,
+	yzs_LionHeart_info: `你造成/受到伤害时，可弃置任意角色1张牌，若为红桃，令之+/-1，然后你摸1张牌；否则本技能本回合失效。`,
 	yzs_LittleKing: `小国王`,
 	yzs_LittleKing_info: `每轮开始时，你可令1名角色摸3张牌，本轮内其手牌对你可见。`,
 

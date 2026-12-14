@@ -2563,7 +2563,7 @@ const skills = {
 				}, { once: true });
 			});
 			await player.recoverTo(player.maxHp);
-			player.addSkill("miyu_yzs_draw");
+		//	player.addSkill("miyu_yzs_draw");
 			await player.reinitCharacter(player.name1, 'CMoon_EnricoPucci_yzs');
 		}
 	},
@@ -2727,7 +2727,7 @@ const skills = {
 		forced: true,
 		priority: 2,
 		trigger: {
-			player: "phaseAfter"
+			global: "phaseAfter"
 		},
 		filter(event, player) {
 			return player.countCards("h")==0&& !player.awakenedSkills.includes("Singularity_yzs")
@@ -2777,7 +2777,7 @@ const skills = {
 			});
 			await new Promise(r => setTimeout(r, 6000))
 			await player.recoverTo(player.maxHp);
-			player.addSkill("Singularity_yzs_draw");
+	//		player.addSkill("Singularity_yzs_draw");
 			const name = player.name2 == "CMoon_EnricoPucci_yzs" ? player.name2 : player.name1;
 			await player.reinitCharacter(name, 'MadeInHeaven_EnricoPucci_yzs');
 			const phase = player.insertPhase("Singularity_yzs");
@@ -2851,6 +2851,144 @@ const skills = {
 		},
 	},
 	MindControl_yzs: {
+		Effect: function (player, target) {
+			lib.skill.MindControl_yzs.playMindEffect?.(player, target, false);
+		},
+		playMindEffect(player, target, recall) {
+			lib.skill.MasterSpark_yzs?.playSpellEffect?.(player, [target], recall ? 1660 : 1480, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const end = ends[0] || { x: 0, y: 0 };
+				const length = Math.hypot(end.x, end.y);
+				const nx = length ? -end.y / length : 0, ny = length ? end.x / length : 1;
+				const pink = recall ? "#bb8dff" : "#ff6599", gold = "#ffe397";
+				const heart = (x, y, r, angle, color) => {
+					ctx.save();
+					ctx.translate(x, y);
+					ctx.rotate(angle);
+					ctx.scale(r, r);
+					ctx.beginPath();
+					ctx.moveTo(0, 0.94);
+					ctx.bezierCurveTo(-1.88, -0.36, -0.61, -1.43, 0, -0.56);
+					ctx.bezierCurveTo(0.61, -1.43, 1.88, -0.36, 0, 0.94);
+					ctx.fillStyle = color;
+					ctx.fill();
+					ctx.restore();
+				};
+				// 自选时从第三眼绕身一圈；选其他角色时，两根心线沿不同的弧线抵达目标。
+				const path = (u, side) => {
+					const wave = Math.sin(u * Math.PI);
+					if (length < 1) return {
+						x: side * 94 * wave,
+						y: -68 * Math.sin(u * tau),
+					};
+					const d = wave * (Math.min(80, length * 0.24) + Math.sin(u * tau * 2 + t * 6) * 23) * side;
+					return { x: end.x * u + nx * d, y: end.y * u + ny * d };
+				};
+				if (!recall) {
+					const reach = ease((t - 0.12) / 0.42), lock = ease((t - 0.49) / 0.16);
+					for (const side of [-1, 1]) {
+						ctx.beginPath();
+						for (let j = 0; j <= 48; j++) {
+							const p = path(reach * j / 48, side);
+							ctx.lineTo(p.x, p.y);
+						}
+						for (const [width, color] of [[9, "#ca145644"], [4, "#d62465"], [1.4, "#ffbfd2"]]) {
+							ctx.lineWidth = width;
+							ctx.strokeStyle = color;
+							ctx.stroke();
+						}
+						for (let j = 0; j < 5; j++) {
+							const u = j ? (t * 1.5 + j / 4) % 1 : 1;
+							const p = path(reach * u, side);
+							glow(p.x, p.y, j ? 14 : 30, "#ff486cb0");
+							heart(p.x, p.y, j ? 6 : 13, side * 0.23, j ? gold : pink);
+						}
+					}
+					if (lock) {
+						ctx.save();
+						ctx.translate(end.x, end.y);
+						ctx.globalAlpha *= lock;
+						const r = 92 - 32 * lock;
+						ring(0, 0, r + 8, "#ff93ba78", 3);
+						ring(0, 0, r, gold);
+						for (let i = 0; i < 8; i++) {
+							const a = i * tau / 8 + t * 1.8;
+							heart(r * Math.cos(a), r * Math.sin(a), i % 2 ? 6 : 10, a - tau / 4, i % 2 ? gold : pink);
+						}
+						glow(0, 0, 72, "#ff2d6d88");
+						heart(0, 0, 32, 0, gold);
+						heart(0, 0, 27, 0, "#da2663");
+						star(0, -3, 14, 0, "#fff6cc", 4, 0.24);
+						ctx.restore();
+					}
+				} else {
+					// 两枚同纹的【忆】逆流汇合。只绘制抽象牌背，选牌结果留在结算端。
+					const travel = ease((t - 0.14) / 0.56), open = ease(t / 0.18), pulse = ease((t - 0.63) / 0.34);
+					ring(end.x, end.y, 38 + 48 * travel, "#cbaaff99", 2);
+					for (const side of [-1, 1]) {
+						for (let j = 20; j >= 0; j--) {
+							const u = ease((t - 0.14 - j * 0.011) / 0.56);
+							const p = path(1 - u, side);
+							const x = p.x + side * 23 * (1 - u), y = p.y - 18 * (1 - u);
+							if (j) {
+								star(x, y, 7 - j * 0.28, t * 4 + j, j % 3 ? "#dbadff" : gold, 4, 0.24);
+								continue;
+							}
+							ctx.save();
+							ctx.translate(x, y);
+							ctx.rotate(side * (0.25 + travel * tau));
+							const size = open * (1 - ease((t - 0.58) / 0.14));
+							ctx.scale(size, size);
+							glow(0, 0, 60, "#b385ffcb");
+							ctx.fillStyle = "#492969e6";
+							ctx.fillRect(-20, -29, 40, 58);
+							ctx.strokeStyle = gold;
+							ctx.lineWidth = 2;
+							ctx.strokeRect(-20, -29, 40, 58);
+							ctx.strokeStyle = pink;
+							ctx.strokeRect(-16, -25, 32, 50);
+							heart(0, 0, 12, 0, pink);
+							star(0, 0, 8, 0, "#fff6cd", 4);
+							for (const k of [-1, 1]) star(k * 11, k * 19, 4, 0, gold, 4);
+							ctx.restore();
+						}
+					}
+					if (pulse) {
+						ring(0, 0, 48 + 82 * pulse, "#ce9affba", 3);
+						for (let i = 0; i < 18; i++) {
+							const a = tau * i / 18 + t, r = 38 + pulse * (i % 2 ? 94 : 66);
+							star(r * Math.cos(a), r * Math.sin(a), 10 - pulse * 5, a, i % 2 ? gold : pink, 4);
+						}
+					}
+				}
+				// 第三眼在操控时先睁开，想起时等两张【忆】靠近再睁开。
+				const lid = ease((t - (recall ? 0.45 : 0)) / 0.19) * ease((1 - t) / 0.17);
+				const r = 33 + 5 * lid;
+				glow(0, 0, 78, recall ? "#c078ffa0" : "#f22f639e");
+				ring(0, 0, r + 6, gold, 1.4);
+				ring(0, 0, r, pink, 3);
+				ctx.beginPath();
+				ctx.arc(0, 0, r - 1, 0, tau);
+				ctx.fillStyle = recall ? "#632781" : "#b41a56";
+				ctx.fill();
+				ctx.save();
+				ctx.scale(1, 0.05 + 0.95 * lid);
+				ctx.beginPath();
+				ctx.moveTo(-34, 0);
+				ctx.bezierCurveTo(-15, -29, 15, -29, 34, 0);
+				ctx.bezierCurveTo(15, 29, -15, 29, -34, 0);
+				ctx.fillStyle = "#fff0d5";
+				ctx.fill();
+				ctx.translate(ny * 5, -nx * 4);
+				ring(0, 0, 11, pink, 12);
+				ring(0, 0, 15, "#9c255d", 2);
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 7, 14, 0, 0, tau);
+				ctx.fillStyle = "#391330";
+				ctx.fill();
+				star(-5, -6, 6, 0, "#ffffff", 4);
+				ctx.restore();
+			});
+		},
 		marktext: "操",
 		intro: {
 			markcount: "expansion",
@@ -2882,6 +3020,7 @@ const skills = {
 			player.markSkill("MindControl_yzs_mark")
 			target.setStorage("MindControl_yzs", player);
 			target.markSkill("MindControl_yzs")
+			player.playEffectOL(lib.skill.MindControl_yzs.Effect, target);
 
 			if (target.countCards("h") < 1 && target.countExpansions("mingji_yzs") < 1) return;
 			let args1 = [`观看 ${get.translation(target)} 的手牌并选择其1张手牌或【忆】，其将之加入【忆】/获得之`];
@@ -2931,6 +3070,9 @@ const skills = {
 		}
 	},
 	xiangqi_yzs: {
+		Effect: function (player, target) {
+			lib.skill.MindControl_yzs.playMindEffect?.(player, target, true);
+		},
 		enable: "phaseUse",
 		filter: (event, player) => {
 			return game.hasPlayer((target) => lib.skill.xiangqi_yzs.filterTarget(null, player, target));
@@ -2984,6 +3126,7 @@ const skills = {
 					.forResult()
 				: { bool: true, links: gainable[0] }
 			if (result?.bool && result.links?.length) {
+				player.playEffectOL(lib.skill.xiangqi_yzs.Effect, target);
 				await player.gain(result.links, "giveAuto")
 				let cards2 = target.getExpansions("mingji_yzs");
 				cards2 = cards2.filter(card => (get.type(card, false) == "basic" || get.type(card, false) == "trick") && player.canUse({
@@ -5272,6 +5415,186 @@ const skills = {
 	},
 	//芙兰朵露
 	sichong_yzs: {
+		// 清空后各端都读不到旧记录，用本次清空的花色数选择回调。
+		EchoEffects: {
+			1: player => lib.skill.sichong_yzs.playEchoes?.(player, 1),
+			2: player => lib.skill.sichong_yzs.playEchoes?.(player, 2),
+			3: player => lib.skill.sichong_yzs.playEchoes?.(player, 3),
+			4: player => lib.skill.sichong_yzs.playEchoes?.(player, 4),
+		},
+		playEchoes(player, count) {
+			// 只取本机当前可见的武将图，双将时跟随芙兰所在的一侧。
+			const deputy = player.name2 === "Flandre_yzs";
+			const avatar = deputy ? player.node?.avatar2 : player.node?.avatar;
+			const hidden = () => !avatar?.isConnected || player.isUnseen?.(deputy ? 1 : 0) || avatar.classList.contains("hidden");
+			if (hidden() || !ui.arena?.isConnected) return;
+			const skin = getComputedStyle(avatar);
+			if (skin.visibility !== "visible" || Number(skin.opacity) === 0 || skin.backgroundImage === "none") return;
+			const colors = ["#ff567a", "#76edff", "#ffcb55", "#b899ff"];
+			const layer = document.createElement("div");
+			layer.setAttribute("aria-hidden", "true");
+			layer.inert = true;
+			layer.style.cssText = "position:absolute;inset:0;overflow:visible;pointer-events:none;transition:none;z-index:4;";
+			// 浅复制头像，不复制操作按钮、技能标记和交互事件。原节点的样式始终不变。
+			const echoes = Array.from({ length: count }, (_, i) => {
+				const copy = avatar.cloneNode(false);
+				for (const attr of copy.getAttributeNames()) copy.removeAttribute(attr);
+				copy.style.cssText = "position:absolute;pointer-events:none;transition:none;will-change:transform,opacity;box-sizing:border-box;";
+				Object.assign(copy.style, {
+					backgroundImage: skin.backgroundImage, backgroundSize: skin.backgroundSize,
+					backgroundPosition: skin.backgroundPosition, backgroundRepeat: skin.backgroundRepeat,
+					borderRadius: skin.borderRadius, clipPath: skin.clipPath,
+					boxShadow: "0 0 0 2px " + colors[i] + ", 0 0 23px " + colors[i] + ", inset 0 0 25px " + colors[i],
+					filter: "saturate(0.8) brightness(1.18)",
+				});
+				layer.appendChild(copy);
+				return copy;
+			});
+			const skill = lib.skill.sichong_yzs;
+			let observer;
+			lib.skill.MasterSpark_yzs.playSpellEffect(avatar, [], 2160, (fx, t) => {
+				const { ctx, tau, ease, glow, star } = fx, canvas = ctx.canvas;
+				if (hidden() || skin.visibility !== "visible" || Number(skin.opacity) === 0) {
+					canvas.remove();
+					return;
+				}
+				if (!observer) {
+					const arena = canvas.parentElement;
+					arena.appendChild(layer);
+					// 画布正常结束、被提前移除或后台超时，头像副本都随同清理。
+					observer = new MutationObserver(() => {
+						if (canvas.isConnected) return;
+						observer.disconnect();
+						layer.remove();
+					});
+					observer.observe(arena, { childList: true });
+				}
+				const rect = avatar.getBoundingClientRect(), plane = layer.getBoundingClientRect(), box = canvas.getBoundingClientRect();
+				if (!rect.width || !rect.height || !plane.width || !plane.height || !box.width || !box.height) {
+					canvas.remove();
+					return;
+				}
+				// 屏幕缩放和武将位移动时，画布与副本共用实时头像中心。
+				const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+				const unit = Math.min(rect.width, rect.height) / 116;
+				const w = rect.width / unit, h = rect.height / unit;
+				const sx = canvas.width / box.width, sy = canvas.height / box.height;
+				ctx.setTransform(sx * unit, 0, 0, sy * unit, (cx - box.left) * sx, (cy - box.top) * sy);
+				const split = ease(t / 0.24) * (1 - ease((t - 0.72) / 0.28));
+				const spread = ease(t / 0.19) * (1 - ease((t - 0.78) / 0.22));
+				// 靠窗边的座位压缩近侧半径，给虚影留出半张牌的余量。
+				const left = cx / unit, right = (window.innerWidth - cx) / unit;
+				const top = cy / unit, bottom = (window.innerHeight - cy) / unit;
+				const reach = (room, size, extra) => Math.min(size / 2 + extra, Math.max(0, room - size * 0.3 - 6));
+				const x1 = reach(left, w, 98), x2 = reach(right, w, 98);
+				const y1 = reach(top, h, 36), y2 = reach(bottom, h, 36);
+				const orbit = (a, b, v) => 0.5 * (b - a + (a + b) * v) * split;
+				for (let i = 0; i < count; i++) {
+					const angle = tau * (i / count + (t - 0.5) * 1.32) + Math.PI / 4;
+					const depth = (1 + Math.sin(angle)) / 2;
+					const radius = (0.42 + depth * 0.16) * split + (1 - split) * 0.96;
+					const x = orbit(x1, x2, Math.cos(angle)), y = orbit(y1, y2, Math.sin(angle));
+					const style = echoes[i].style;
+					style.left = (cx - plane.left) / plane.width * 100 + "%";
+					style.top = (cy - plane.top) / plane.height * 100 + "%";
+					style.width = rect.width / plane.width * 100 + "%";
+					style.height = rect.height / plane.height * 100 + "%";
+					style.opacity = split * (0.65 + 0.18 * depth);
+					style.transform = `translate(${100 * x / w - 50}%,${100 * y / h - 50}%) rotate(${0.15 * Math.cos(angle)}rad) scale(${radius})`;
+					for (let j = 0; j < 12; j++) {
+						const a = angle - j * 0.045, k = (1 - j / 12) * split;
+						const px = orbit(x1, x2, Math.cos(a)), py = orbit(y1, y2, Math.sin(a));
+						glow(px, py, 19 * k, colors[i] + "86");
+						star(px, py, 8 * k, a, j % 3 ? colors[i] : "#fffbdc", 4, 0.24);
+					}
+				}
+				skill.drawWings(fx, t, w, h, spread, left, right, top);
+			});
+		},
+		drawWings({ ctx, tau, glow, star }, t, w, h, spread, left, right, top) {
+			// 黑色翼骨由头像两侧展开，棱晶依次亮起，随翼尖摆动。
+			const gems = ["#ff3863", "#ff852f", "#ffe652", "#59f98c", "#36ebff", "#568cff", "#b367ff", "#ff76ca"];
+			for (const side of [-1, 1]) {
+				ctx.save();
+				ctx.translate(side * (w / 2 - 4), -h * 0.12);
+				const room = (side < 0 ? left : right) - w / 2;
+				const span = Math.max(0.38, Math.min(1, room / 161));
+				ctx.scale(side * spread * span, 0.64 + spread * 0.36);
+				// 上排武将的翼尖向下收，避免被屏幕上缘截去。
+				ctx.transform(1, Math.max(0, (128 + h * 0.12 - top) / 144), 0, 1, 0, 0);
+				ctx.rotate(0.36 * (1 - spread) + 0.043 * Math.sin(t * tau * 2));
+				const arc = x => -0.64 * x - 14 * Math.sin(Math.PI * x / 149);
+				ctx.beginPath();
+				ctx.moveTo(0, 8);
+				ctx.bezierCurveTo(32, -7, 30, -32, 79, -52);
+				ctx.quadraticCurveTo(121, -66, 146, -106);
+				ctx.lineTo(160, -101);
+				ctx.lineTo(145, -119);
+				ctx.quadraticCurveTo(126, -86, 94, -80);
+				ctx.lineTo(101, -97);
+				ctx.lineTo(75, -71);
+				ctx.bezierCurveTo(44, -60, 33, -33, 0, -11);
+				ctx.closePath();
+				ctx.fillStyle = "#1b1026";
+				ctx.strokeStyle = "#ffcd8e";
+				ctx.lineWidth = 3;
+				ctx.stroke();
+				ctx.fill();
+				ctx.beginPath();
+				ctx.moveTo(2, -6);
+				ctx.quadraticCurveTo(53, -59, 86, -66);
+				ctx.quadraticCurveTo(129, -78, 145, -108);
+				ctx.strokeStyle = "#8d3350";
+				ctx.lineWidth = 2;
+				ctx.stroke();
+				for (let j = 0; j < gems.length; j++) {
+					const x = 15 + 17.5 * j, y = arc(x), color = gems[j];
+					const shimmer = 0.5 + 0.5 * Math.sin(17 * t - j * 0.84);
+					const size = (j === 0 || j === 7 ? 0.72 : 1) * Math.min(1, Math.max(0, 1.65 * spread - j * 0.086));
+					ctx.save();
+					ctx.translate(x, y);
+					ctx.rotate(0.15 + 0.19 * Math.sin(t * 12 - 0.43 * j));
+					ctx.scale(size, size);
+					const chain = 11 + (j % 3) * 4;
+					ctx.beginPath();
+					ctx.moveTo(0, -5);
+					ctx.lineTo(0, chain);
+					ctx.strokeStyle = "#19132d";
+					ctx.lineWidth = 3;
+					ctx.stroke();
+					ctx.translate(0, chain);
+					glow(0, 16, 27 + shimmer * 9, color + "91");
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(10, 13);
+					ctx.lineTo(0, 40);
+					ctx.lineTo(-10, 13);
+					ctx.closePath();
+					ctx.fillStyle = color;
+					ctx.fill();
+					ctx.strokeStyle = "#fff4d8";
+					ctx.lineWidth = 1.45;
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(-9, 13);
+					ctx.lineTo(2, 16);
+					ctx.lineTo(0, 40);
+					ctx.lineTo(-3, 14);
+					ctx.fillStyle = "#ffffffbb";
+					ctx.fill();
+					ctx.beginPath();
+					ctx.moveTo(2, 16);
+					ctx.lineTo(9, 13);
+					ctx.lineTo(0, 39);
+					ctx.fillStyle = "#35155484";
+					ctx.fill();
+					star(-3, 12, 2 + 6 * shimmer, 0, "#ffffff", 4, 0.22);
+					ctx.restore();
+				}
+				ctx.restore();
+			}
+		},
 		locked: true,
 		forced: true,
 		priority: -4,
@@ -5297,6 +5620,7 @@ const skills = {
 				player.markSkill("sichong_yzs");
 				player.unmarkSkill("sichong_yzs");
 				if (x <= 0) return;
+				player.playEffectOL(lib.skill.sichong_yzs.EchoEffects[x]);
 				player.yzs_addPP();
 				await player.recoverTo(x);
 				await player.draw(x);
@@ -5304,8 +5628,132 @@ const skills = {
 		}
 	},
 	Laevatein_yzs: {
-		group: ["Laevatein_yzs_use"],
+		GainEffect: player => lib.skill.Laevatein_yzs.playEmbers?.(player),
+		SlashEffect: (player, ...targets) => lib.skill.Laevatein_yzs.playSlash?.(player, targets),
+		playEmbers(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1420, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const rise = ease(t / 0.32), flare = ease((t - 0.14) / 0.33);
+				ctx.translate(0, 53 - 58 * rise - 14 * t);
+				glow(0, 0, 114 * rise, "#fa2603c9");
+				ring(0, 40, 69 * rise, "#ffb120", 2, 15);
+				for (let i = 0; i < 22; i++) {
+					const f = (i / 22 + 1.6 * t) % 1;
+					const x = Math.cos(i * 2.4) * (59 - 31 * f);
+					star(x, 41 - 136 * f, 2 + (1 - f) * 6, i + t, i % 2 ? "#ffd171" : "#ff4b26", 4);
+				}
+				ctx.rotate(-0.12);
+				ctx.scale(rise, rise);
+				ctx.fillStyle = "#591335";
+				ctx.fillRect(-30, -40, 60, 80);
+				ctx.strokeStyle = "#ffd17a";
+				ctx.lineWidth = 2;
+				ctx.strokeRect(-30, -40, 60, 80);
+				ctx.strokeRect(-25, -35, 50, 70);
+				ctx.translate(0, 35);
+				for (let i = 0; i < 3; i++) {
+					const size = (1 - 0.28 * i) * flare, sway = 10 * Math.sin(17 * t + i);
+					ctx.save();
+					ctx.scale(size, size);
+					ctx.beginPath();
+					ctx.moveTo(0, 8);
+					ctx.bezierCurveTo(-31, 8, -50, -23, -34, -65);
+					ctx.quadraticCurveTo(-31, -45, -17, -42);
+					ctx.bezierCurveTo(-26, -76, 22 + sway, -80, 7 + sway, -111);
+					ctx.quadraticCurveTo(40 + sway, -71, 24, -40);
+					ctx.quadraticCurveTo(39, -46, 38, -65);
+					ctx.bezierCurveTo(57, -20, 28, 8, 0, 8);
+					ctx.fillStyle = ["#fe3016d9", "#ff9d12", "#fff194"][i];
+					ctx.fill();
+					ctx.restore();
+				}
+				ctx.textAlign = "center";
+				ctx.fillStyle = "#a62116";
+				ctx.font = "bold 29px SimSun, serif";
+				ctx.fillText("杀", 0, -12);
+			});
+		},
+		playSlash(player, targets) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, targets, 1550, ({ ctx, ends, tau, ease, glow, star }, t) => {
+				const fly = ease(t / 0.34), swing = ease((t - 0.21) / 0.48), hit = ease((t - 0.46) / 0.39);
+				const angle = -1.52 + 2.22 * swing;
+				for (const end of ends.length ? ends : [{ x: 0, y: 0 }]) {
+					ctx.save();
+					ctx.translate(end.x * fly, end.y * fly - 36 * Math.sin(Math.PI * fly));
+					glow(0, 0, 105, "#fe340196");
+					// 两层火弧跟随剑尖，挥过后收束为余烬。
+					ctx.save();
+					ctx.translate(-43, 20);
+					ctx.globalAlpha *= 1 - ease((t - 0.59) / 0.29);
+					ctx.scale(fly, fly);
+					for (let i = 0; i < 3; i++) {
+						ctx.beginPath();
+						ctx.arc(0, 0, 116 + i * 5, angle - 1.86 * swing, angle);
+						ctx.strokeStyle = ["#ff3914a8", "#ff941a", "#ffea83"][i];
+						ctx.lineWidth = [22, 10, 3][i];
+						ctx.stroke();
+					}
+					ctx.rotate(angle);
+					for (let i = 0; i < 13; i++) {
+						const x = 22 + 8 * i, h = 22 + (i % 4) * 7 + 7 * Math.sin(19 * t + i);
+						ctx.beginPath();
+						ctx.moveTo(x - 14, 3);
+						ctx.quadraticCurveTo(x - 19, -11, x - 6, -h);
+						ctx.quadraticCurveTo(x - 4, -18, x + 14, 1);
+						ctx.fillStyle = i % 2 ? "#ff4516" : "#ff9015";
+						ctx.fill();
+					}
+					ctx.fillStyle = "#872241";
+					ctx.fillRect(-26, -5, 26, 10);
+					ctx.strokeStyle = "#ffe195";
+					ctx.lineWidth = 2;
+					ctx.strokeRect(-26, -5, 26, 10);
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(14, -17);
+					ctx.lineTo(97, -10);
+					ctx.lineTo(130, 0);
+					ctx.lineTo(97, 10);
+					ctx.lineTo(14, 17);
+					ctx.closePath();
+					ctx.fillStyle = "#ff621a";
+					ctx.fill();
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.moveTo(9, 0);
+					ctx.lineTo(22, -9);
+					ctx.lineTo(127, 0);
+					ctx.lineTo(22, 9);
+					ctx.fillStyle = "#fff7ab";
+					ctx.fill();
+					star(0, 0, 29, 0, "#ffc435", 4, 0.36);
+					star(0, 0, 13, 0, "#de1048", 4, 0.42);
+					star(127, 0, 16, t * 4, "#fff9e1", 4, 0.2);
+					ctx.restore();
+					for (let i = 0; i < 21; i++) {
+						const a = i * tau / 21 + t, r = (64 + (i % 5) * 13) * hit;
+						star(Math.cos(a) * r, Math.sin(a) * r, (i % 3 + 2) * 5 * hit * (1 - hit), a, i % 2 ? "#ff9c14" : "#ffef96", 4);
+					}
+					star(0, 0, 64 * Math.sin(Math.PI * hit), 0.56, "#fff5be", 8, 0.2);
+					ctx.restore();
+				}
+			});
+		},
+		group: ["Laevatein_yzs_use", "Laevatein_yzs_slash"],
 		subSkill: {
+			slash: {
+				// 使用牌时属性已经结算。每次火杀仅广播一次，含明置转火和多目标。
+				silent: true,
+				popup: false,
+				forced: true,
+				lastDo: true,
+				trigger: { player: "useCard" },
+				filter(event) {
+					return event.card?.name === "sha" && game.hasNature(event.card, "fire");
+				},
+				async content(event, trigger, player) {
+					player.playEffectOL(lib.skill.Laevatein_yzs.SlashEffect, ...trigger.targets);
+				},
+			},
 			use: {
 				priority: 5,
 				direct: true,
@@ -5359,6 +5807,7 @@ const skills = {
 				game.broadcastAll(cards => {
 					cards.forEach(card => card.addGaintag("visible_Laevatein_yzs"));
 				}, cards);
+				player.playEffectOL(lib.skill.Laevatein_yzs.GainEffect);
 			});
 		},
 		mod: {
@@ -5400,6 +5849,96 @@ const skills = {
 		},
 	},
 	pohuai_yzs: {
+		Effect: (player, target) => lib.skill.pohuai_yzs.playShatter?.(player, target),
+		playShatter(player, target) {
+			if (!target?.isConnected) return;
+			if (lib.config.background_audio) game.yzs_playAudio("ext:一中杀/audio/skill/huizhen_yzs_shatter.mp3");
+			let rect = target.node?.avatar?.getBoundingClientRect();
+			if (!rect?.width || !rect.height) rect = target.getBoundingClientRect();
+			const size = Math.min(rect.width, rect.height);
+			if (!size) return;
+			// 每条断层从上一条的折点生长。节点分别为横坐标、纵坐标、裂口半宽。
+			const fissures = [
+				[0, [[-8, 6, 13], [13, -18, 9], [8, -26, 6], [37, -46, 5], [34, -53, 2], [81, -109, 0]]],
+				[0, [[-8, 6, 12], [-3, 22, 8], [-32, 37, 7], [-25, 50, 4], [-71, 102, 0]]],
+				[0.03, [[-8, 6, 8], [-25, -17, 5], [-43, -14, 3], [-52, -34, 3], [-109, -53, 0]]],
+				[0.05, [[-8, 6, 9], [21, 16, 6], [31, 8, 3], [49, 31, 5], [67, 31, 1], [92, 59, 0]]],
+				[0.08, [[13, -18, 5], [45, -17, 3], [61, -29, 1], [103, -28, 0]]],
+				[0.09, [[-25, -17, 4], [-18, -35, 2], [-30, -42, 3], [-38, -91, 0]]],
+				[0.10, [[-3, 22, 5], [13, 42, 3], [8, 48, 2], [30, 99, 0]]],
+				[0.12, [[-32, 37, 3], [-52, 25, 3], [-60, 32, 1], [-104, 21, 0]]],
+				[0.15, [[8, -26, 3], [5, -49, 2], [13, -59, 1], [7, -81, 0]]],
+				[0.17, [[37, -46, 2], [51, -44, 1], [79, -63, 0]]],
+				[0.18, [[49, 31, 3], [42, 52, 1.5], [59, 79, 0]]],
+				[0.20, [[-52, 25, 2], [-72, 4, 1], [-90, 5, 0]]],
+				[0.22, [[-25, 50, 2], [-14, 58, 1], [-17, 74, 0]]],
+			].map(([delay, line]) => [delay, line.map(([x, y, width], i) => {
+				const prev = line[i - 1] || line[i], next = line[i + 1] || line[i];
+				const dx = next[0] - prev[0], dy = next[1] - prev[1];
+				const scale = width / Math.hypot(dx, dy);
+				return [x, y, -dy * scale, dx * scale];
+			})]);
+			// 用目标自己的头像定中心和大小。指向自己时也不依赖 ends 中的目标列表。
+			lib.skill.MasterSpark_yzs.playSpellEffect(target, [], 1370, ({ ctx, ease }, t) => {
+				if (!target.isConnected) return;
+				ctx.scale(Math.min(1.6, rect.width / size), Math.min(1.5, rect.height / size * 0.8));
+				const tear = ease((t - 0.13) / 0.19), close = ease((t - 0.62) / 0.38);
+				const shock = Math.sin(Math.PI * tear);
+				const width = (0.22 + 0.84 * tear + 0.4 * shock) * (1 - close);
+				ctx.translate(3 * shock * Math.sin(t * 126), 2 * shock * Math.cos(t * 143));
+				ctx.lineJoin = "miter";
+				ctx.miterLimit = 2.4;
+				ctx.fillStyle = "#030305";
+				ctx.strokeStyle = "#fffefa";
+				ctx.lineWidth = 2.3 * (1 - close);
+				ctx.beginPath();
+				for (const [delay, line] of fissures) {
+					if (t <= delay) continue;
+					const progress = ease((t - delay) / 0.21) * (line.length - 1);
+					const end = Math.floor(progress);
+					for (let i = 0; i <= end; i++) {
+						const [x, y, nx, ny] = line[i];
+						if (i) ctx.lineTo(x + nx * width, y + ny * width);
+						else ctx.moveTo(x + nx * width, y + ny * width);
+					}
+					if (end < line.length - 1) {
+						const [x, y] = line[end], [tx, ty] = line[end + 1];
+						ctx.lineTo(x + (tx - x) * (progress - end), y + (ty - y) * (progress - end));
+					}
+					for (let i = end; i >= 0; i--) {
+						const [x, y, nx, ny] = line[i];
+						ctx.lineTo(x - nx * width, y - ny * width);
+					}
+					ctx.closePath();
+				}
+				// 先描一圈纸白切边再整片落墨，交汇处不会被白线切断。
+				ctx.stroke();
+				ctx.fill();
+				// 墨片从各自的折点迸出，翻转后下坠。
+				for (let i = 0; i < 24; i++) {
+					const flight = (t - 0.18 - 0.04 * (i % 5)) / 0.66;
+					if (flight <= 0 || flight >= 1) continue;
+					const [x, y] = fissures[i % 8][1][1];
+					const a = Math.atan2(y, x) + 0.69 * Math.sin(i * 4);
+					const r = (74 + 36 * Math.cos(i * 7)) * flight * (2 - flight);
+					const w = (3 + i % 5) * Math.sin(Math.PI * flight);
+					ctx.save();
+					ctx.translate(x + r * Math.cos(a), y + r * Math.sin(a) - 31 * flight + 59 * flight * flight);
+					ctx.rotate(a + flight * 4 * Math.sin(i * 3));
+					ctx.scale(1, Math.cos(flight * (2 + i % 4)));
+					ctx.beginPath();
+					ctx.moveTo(-1.9 * w, 0);
+					ctx.lineTo(w, -w);
+					ctx.lineTo(0.5 * w, 0.4 * w);
+					ctx.lineTo(-w, w);
+					ctx.closePath();
+					ctx.lineWidth = 1.5;
+					ctx.stroke();
+					ctx.fill();
+					ctx.restore();
+				}
+			});
+		},
 		enable: "phaseUse",
 		filter(event, player) {
 			if (!player.countMark("yzs_PP")) return false;
@@ -5413,6 +5952,7 @@ const skills = {
 		selectTarget: 1,
 		async content(event, trigger, player) {
 			player.yzs_removePP()
+			player.playEffectOL(lib.skill.pohuai_yzs.Effect, event.target);
 			if (event.target.countDiscardableCards(player, "hej") < 2) {
 				await event.target.damage();
 				await event.target.draw(2);

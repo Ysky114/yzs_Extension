@@ -9340,6 +9340,70 @@ const skills = {
 	},
 	//琪露诺
 	"perfectArithmetic_yzs": {
+		Effect: function (player, target) {
+			lib.skill.perfectArithmetic_yzs.playEquation?.(player, target);
+		},
+		playEquation(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1470, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const end = ends[0] || { x: 0, y: 0 };
+				const meet = ease(t / 0.4), answer = ease((t - 0.35) / 0.2);
+				const center = { x: end.x / 2, y: end.y / 2 };
+				const chalk = (symbol, x, y, size, color) => {
+					ctx.font = "bold " + size + "px sans-serif";
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.fillStyle = color;
+					ctx.fillText(symbol, x, y);
+				};
+				// 两端的算术符号沿相反弧线汇合，拼点牌的点数不参与绘图。
+				for (const side of [-1, 1]) {
+					for (let i = 0; i < 10; i++) {
+						const u = ease((t - i * 0.016) / 0.38);
+						if (u === 1) continue;
+						const arc = Math.sin(u * Math.PI) * side;
+						const x = center.x * (1 + side * (1 - u)) + 26 * arc;
+						const y = center.y * (1 + side * (1 - u)) - 54 * arc;
+						if (i % 3) star(x, y, 7 - i * 0.45, t * 7, "#a4f6ff", 4);
+						else chalk(["+", "−", "×", "÷"][i / 3], x, y, 22, "#fff4ae");
+					}
+				}
+				ctx.translate(center.x, center.y);
+				glow(0, 0, 116 * meet, "#419effa6");
+				ctx.scale(0.3 + 0.7 * meet, 0.3 + 0.7 * meet);
+				ctx.save();
+				ctx.rotate(-0.12 + 0.14 * Math.sin(t * 7));
+				// 小黑板上的 3 × 3 被圈起来的 9 盖住。
+				ctx.beginPath();
+				ctx.rect(-68, -36, 136, 72);
+				ctx.fillStyle = "#10375bea";
+				ctx.fill();
+				ctx.strokeStyle = "#8aeaff";
+				ctx.lineWidth = 3;
+				ctx.stroke();
+				ctx.strokeStyle = "#ffffffa8";
+				ctx.lineWidth = 1;
+				ctx.strokeRect(-63, -31, 126, 62);
+				chalk("3 × 3", 0, 2, 32, "#dcfdff");
+				ctx.restore();
+				if (!answer) return;
+				for (let i = 0; i < 9; i++) {
+					const a = i * tau / 9 + t * 1.8;
+					const r = (80 + 10 * Math.cos(3 * a)) * answer;
+					star(r * Math.cos(a), r * Math.sin(a), i % 3 ? 7 : 13, a, i % 3 ? "#95faff" : "#fff69d", 4, 0.32);
+				}
+				const size = answer * (1 + 0.22 * Math.sin(Math.PI * answer));
+				ctx.scale(size, size);
+				ctx.rotate(0.16);
+				ctx.beginPath();
+				ctx.arc(0, 0, 45, 0, tau);
+				ctx.fillStyle = "#1560b9";
+				ctx.fill();
+				ring(0, 0, 45, "#91efff", 7);
+				ring(0, 0, 41, "#ffffff", 3);
+				chalk("9", 0, 4, 72, "#fff7a9");
+				star(-32, -29, 16, t, "#ffffff", 4, 0.19);
+			});
+		},
 		nobracket: true,
 		"prompt2": "你可摸1张牌并与对方拼点：若你胜，你令此【杀】无效或不可响应；若否，你摸2张牌，然后给予对方其中一张。",
 		locked: true,
@@ -9432,6 +9496,8 @@ const skills = {
 			const target = player == trigger.player ? trigger.target : trigger.player;
 			if (!player.canCompare(target)) return;
 			const compare = await player.chooseToCompare(target).forResult();
+			// 仅在【杀】引发的这次拼点播放，其他拼点的蓄能和改点分支不播放。
+			if (!compare.cancelled) player.playEffectOL(lib.skill.perfectArithmetic_yzs.Effect, target);
 			if (compare.bool) {
 				let result = await player.chooseButton([
 					"令此【杀】无效或不可响应",
@@ -9480,6 +9546,69 @@ const skills = {
 		},
 	},
 	"perfectFreeze_yzs": {
+		Effect: function (player, winner) {
+			lib.skill.perfectFreeze_yzs.playIce?.(player, winner, false);
+		},
+		TieEffect: function (player, target) {
+			lib.skill.perfectFreeze_yzs.playIce?.(player, target, true);
+		},
+		playIce(player, target, tie) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], tie ? 940 : 1590, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const end = ends[0] || { x: 0, y: 0 };
+				const gather = ease(t / 0.41), spread = ease((t - 0.36) / 0.36);
+				const x = end.x * (tie ? 0.5 : 1), y = end.y * (tie ? 0.5 : 1);
+				// 六列冰弹聚到胜者处。平局时在两人之间相撞碎散。
+				for (let i = 0; i < 6; i++) {
+					const a = i * tau / 6 + 1.2 * gather;
+					for (let j = 0; j < 8; j++) {
+						const u = ease((t - j * 0.012) / 0.36), r = (1 - u) * 96;
+						const px = x * u + r * Math.cos(a + u), py = y * u + r * Math.sin(a + u);
+						if (!j) glow(px, py, 24, "#4acfffba");
+						star(px, py, 11 - j, a + t * 5, j ? "#8aeafb" : "#ffffff", 4, 0.38);
+					}
+				}
+				ctx.translate(x, y);
+				glow(0, 0, 105 * gather, "#4dccff9e");
+				for (let i = 0; i < 24; i++) {
+					const a = i * tau / 24 + 0.25 * t, r = (72 + i % 5 * 14) * spread;
+					star(r * Math.cos(a), r * Math.sin(a), (3 + i % 6) * spread, a + t * 3, i % 2 ? "#b5fbff" : "#fff", 4, 0.32);
+				}
+				if (tie || !spread) return;
+				// 六棱冰晶沿雪花骨架生长，内外两面折射不同的蓝色。
+				ctx.rotate(t * 0.85);
+				ctx.scale(spread, spread);
+				ring(0, 0, 61, "#9cecffac", 2);
+				ring(0, 0, 66, "#e0ffffad");
+				for (let i = 0; i < 6; i++) {
+					ctx.rotate(tau / 6);
+					const r = 89 + 4 * Math.sin(t * 13);
+					for (const side of [-1, 1]) {
+						ctx.beginPath();
+						ctx.moveTo(0, -7);
+						ctx.lineTo(side * 13, -53);
+						ctx.lineTo(0, -r);
+						ctx.closePath();
+						ctx.fillStyle = side === 1 ? "#438dffc9" : "#bbfbfff2";
+						ctx.fill();
+						ctx.strokeStyle = "#e4ffff";
+						ctx.lineWidth = 1.4;
+						ctx.stroke();
+						ctx.beginPath();
+						ctx.moveTo(0, -34);
+						ctx.lineTo(side * 23, -52);
+						ctx.moveTo(0, -24);
+						ctx.lineTo(side * 17, -34);
+						ctx.strokeStyle = "#b2faff";
+						ctx.lineWidth = 3;
+						ctx.stroke();
+					}
+					star(0, -r, 8, -t * 3, "#fff", 4, 0.19);
+				}
+				glow(0, 0, 38, "#f2ffff");
+				star(0, 0, 24, 0, "#78caff", 6, 0.62);
+				star(0, 0, 18, 0, "#ffffff", 6, 0.46);
+			});
+		},
 		nobracket: true,
 		zhuanhuanji: true,
 		audio: "ext:一中杀/audio/skill:2",
@@ -9507,7 +9636,12 @@ const skills = {
 			if (player.hasSkill("perfectFreeze_yzs_used")) player.yzs_removePP();
 			else player.addTempSkill("perfectFreeze_yzs_used", "phaseUseAfter");
 			const result = await player.chooseToCompare(event.target).forResult();
-			if (result.tie) { return }
+			if (!result.cancelled) {
+				const freeze = lib.skill.perfectFreeze_yzs;
+				if (result.tie) player.playEffectOL(freeze.TieEffect, event.target);
+				else player.playEffectOL(freeze.Effect, result.bool ? player : event.target);
+			}
+			if (result.tie) return;
 			var players = [player, event.target];
 			if (result.bool) players.reverse();
 			players[1].addSkill("perfectFreeze_yzs_buff");
@@ -10175,6 +10309,178 @@ const skills = {
 		}
 	},
 	"wiseStone_yzs": {
+		// 联机只传角色。藏书使用抽象书封，不传暗置牌或牌面。
+		RefillEffect: function (player) {
+			lib.skill.wiseStone_yzs.playStones?.(player, null, "refill");
+		},
+		DrawEffect: function (player) {
+			lib.skill.wiseStone_yzs.playStones?.(player, null, "draw");
+		},
+		GiftEffect: function (player, target) {
+			lib.skill.wiseStone_yzs.playStones?.(player, target, "gift");
+		},
+		BookEffects: {
+			heart: (player, target) => lib.skill.wiseStone_yzs.playElement?.(player, target, "heart"),
+			diamond: (player, target) => lib.skill.wiseStone_yzs.playElement?.(player, target, "diamond"),
+			spade: (player, target) => lib.skill.wiseStone_yzs.playElement?.(player, target, "spade"),
+			club: (player, target) => lib.skill.wiseStone_yzs.playElement?.(player, target, "club"),
+		},
+		WaterEffect: function (player) {
+			lib.skill.wiseStone_yzs.playElement?.(player, null, "club");
+		},
+		playStones(player, target, mode) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1460, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const colors = ["#ff7899", "#68d9ff", "#8fe8ac", "#ffda6a", "#df9cff"];
+				const gold = "#ffe1a0", open = ease(t / 0.25);
+				const gift = mode === "gift", refill = mode === "refill";
+				const end = ends[0] || { x: 0, y: 0 };
+				const volume = (x, y, angle, color) => {
+					ctx.save();
+					ctx.translate(x, y);
+					ctx.rotate(angle);
+					glow(0, 0, 46, color + "92");
+					ctx.fillStyle = "#ffedbe";
+					ctx.fillRect(-17, -20, 34, 47);
+					ctx.strokeStyle = gold;
+					ctx.lineWidth = 1.6;
+					ctx.fillStyle = "#44255c";
+					ctx.fillRect(-18, -25, 36, 48);
+					ctx.strokeRect(-18, -25, 36, 48);
+					ctx.strokeStyle = color;
+					ctx.strokeRect(-12, -21, 26, 40);
+					star(1, -2, 12, -tau / 4, color);
+					star(1, -2, 6, -tau / 4, "#fffac7");
+					ctx.fillStyle = "#ed6e9f";
+					ctx.fillRect(6, 23, 5, 9);
+					ctx.restore();
+				};
+				// 五曜石构成五芒阵。补书时向内收束，主动摸牌时书页向外展开。
+				const fan = ease((t - 0.15) / 0.62);
+				const radius = open * (refill ? 95 - 47 * fan : 57 + 30 * fan);
+				ctx.save();
+				ctx.rotate(t * (refill ? -1.6 : 1.6));
+				glow(0, 0, radius * 1.45, "#a458fb68");
+				ring(0, 0, radius, gold);
+				ring(0, 0, radius + 6, "#d5a3ffbd");
+				ctx.beginPath();
+				for (let i = 0; i < 5; i++) {
+					const a = i * tau * 2 / 5 - tau / 4;
+					ctx.lineTo(radius * Math.cos(a), radius * Math.sin(a));
+				}
+				ctx.closePath();
+				ctx.strokeStyle = "#ffdeacb0";
+				ctx.stroke();
+				for (const color of colors) {
+					glow(0, -radius, 24, color);
+					star(0, -radius, 14, 0, color, 4, 0.58);
+					star(0, -radius, 6, 0, "#ffffff", 4, 0.32);
+					ctx.rotate(tau / 5);
+				}
+				ctx.restore();
+				if (gift) {
+					// 赠书沿金色星轨飞往【杀】的目标。
+					for (let i = 18; i >= 0; i--) {
+						const u = ease((t - 0.1 - i * 0.014) / 0.62);
+						const x = end.x * u, y = end.y * u - 66 * Math.sin(Math.PI * u);
+						if (i) star(x, y + Math.sin(i * 0.7) * 8, 9 - i * 0.39, i + t, colors[i % 5], 4);
+						else volume(x, y, 0.32 * Math.sin(u * tau), gold);
+					}
+					const seal = ease((t - 0.61) / 0.24);
+					ring(end.x, end.y, 54 * seal, "#ffe8abbd", 3);
+					return;
+				}
+				for (let i = -1; i <= 1; i++) {
+					const u = ease((t - (i + 1) * 0.065) / 0.75);
+					const spread = refill ? 1 - u : u;
+					ctx.save();
+					ctx.globalAlpha *= refill ? 1 - ease((t - 0.69) / 0.18) : open;
+					volume(i * (8 + spread * 49), (refill ? -96 : -59) * spread + Math.abs(i) * 18, i * spread * 0.48, colors[i + 2]);
+					ctx.restore();
+				}
+				if (refill) {
+					glow(0, 0, 54 * fan, "#e3acff");
+					star(0, 0, 25 * fan, t, "#fffbd0", 4);
+				}
+			});
+		},
+		playElement(player, target, suit) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1300, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const end = ends[0] || { x: 0, y: 0 };
+				const color = { heart: "#ff5534", diamond: "#68efae", spade: "#b985ff", club: "#65eaff" }[suit];
+				const u = ease(t / 0.3), burst = ease((t - 0.19) / 0.27);
+				ctx.translate(end.x * u, end.y * u);
+				glow(0, 0, 95, color + "6a");
+				if (suit === "heart") {
+					// 双重炎轮对应两次【闪】。
+					for (let i = 0; i < 2; i++) {
+						const r = (45 + 25 * i) * u;
+						ring(0, 0, r, "#ff6742b8", 3);
+						for (let j = 22; j >= 0; j--) {
+							const a = (i ? -1 : 1) * (t * 10 - j * 0.089) + i * Math.PI;
+							const d = r + 5 * Math.sin(j + t * 12), x = d * Math.cos(a), y = d * Math.sin(a);
+							if (!j) glow(x, y, 41, "#ff4836");
+							star(x, y, 23 - j * 0.96, a, j > 6 ? "#ff6024" : "#ffc34c", 4, 0.54);
+							if (j < 6) star(x, y, 16 - j * 2, a, "#fff9c3", 4);
+						}
+					}
+				} else if (suit === "diamond") {
+					// 两股风带沿无穷符号循环，暗示解除出杀次数限制。
+					ctx.rotate(-0.33);
+					for (let i = 0; i < 3; i++) {
+						ctx.beginPath();
+						for (let j = 0; j <= 80; j++) {
+							const a = j * tau / 80;
+							ctx.lineTo((82 - 6 * i) * Math.cos(a) * u, (35 - 5 * i) * Math.sin(2 * a) * u);
+						}
+						ctx.strokeStyle = ["#58ecbe69", "#80ffac", "#f7ffd9"][i];
+						ctx.lineWidth = [11, 4, 1.5][i];
+						ctx.stroke();
+					}
+					for (let i = 0; i < 8; i++) {
+						const a = i * tau / 8 + t * 7;
+						star(76 * Math.cos(a) * u, 30 * Math.sin(a * 2) * u, i % 2 ? 5 : 12, t * 4, "#ecffc4", 4);
+					}
+				} else if (suit === "spade") {
+					// 两道雷电交错落下。
+					for (const side of [-1, 1]) {
+						const strike = ease((t - (side === 1 ? 0.34 : 0.19)) / 0.12);
+						if (!strike) continue;
+						ctx.save();
+						ctx.scale(side, 1);
+						ctx.translate(19, 0);
+						ctx.globalAlpha *= strike;
+						glow(0, 0, 58, color);
+						ctx.beginPath();
+						for (const [x, y] of [[34, -101], [5, -60], [22, -54], [-9, -7], [4, -12], [-18, 30]]) {
+							ctx.lineTo(x, y);
+						}
+						for (const [w, c] of [[17, "#995cff65"], [7, "#d2a2ff"], [3, "#fcf9ff"]]) {
+							ctx.lineWidth = w;
+							ctx.strokeStyle = c;
+							ctx.stroke();
+						}
+						star(-18, 30, 24 * strike, t, "#fff7bd", 4, 0.2);
+						ctx.restore();
+					}
+				} else {
+					// 水纹向外荡开，水滴汇成回复的十字光。
+					for (let i = 0; i < 3; i++) {
+						const r = 88 * ease((t - i * 0.12) / 0.58);
+						ring(0, 34, r, "#a8fbffca", 2, r * 0.32);
+					}
+					for (let i = 0; i < 10; i++) {
+						const a = i * tau / 10 + t * 3, y = 15 - 80 * ((t + i * 0.35) % 1);
+						ring(65 * Math.cos(a), y, 3 + i % 5, "#bbfdff", 1.5);
+					}
+					if (!target) return;
+					glow(0, 0, 65 * burst, "#29f5b4");
+					ctx.scale(burst, burst);
+					ctx.fillStyle = "#e7fff3";
+					ctx.fillRect(-7, -26, 14, 52);
+					ctx.fillRect(-26, -7, 52, 14);
+				}
+			});
+		},
 		nobracket: true,
 		locked:true,
 		group: ["wiseStone_yzs_wushuang", "wiseStone_yzs_sha", "wiseStone_yzs_lose", "wiseStone_yzs_lose2", "wiseStone_yzs_gain","wiseStone_yzs_use"],
@@ -10280,6 +10586,7 @@ const skills = {
 				async content(event, trigger, player) {
 					let suit;
 					if (get.suit(event.cost_data)) suit = get.suit(event.cost_data);
+					player.playEffectOL(lib.skill.wiseStone_yzs.GiftEffect, trigger.target);
 					await player.showCards("【贤者之石】展示牌", event.cost_data)
 					await player.give(event.cost_data, trigger.target);
 					if (suit == "heart") {
@@ -10302,7 +10609,10 @@ const skills = {
 							return get.recoverEffect(target, get.player(), get.player());
 							})
 							.forResult();
-						if (result.bool) { await result.targets[0].recover(); }
+						if (result.bool) {
+							player.playEffectOL(lib.skill.wiseStone_yzs.BookEffects.club, result.targets[0]);
+							await result.targets[0].recover();
+						} else player.playEffectOL(lib.skill.wiseStone_yzs.WaterEffect);
 					}
 				},
 			},
@@ -10321,6 +10631,15 @@ const skills = {
 					let cards = player.getExpansions("wiseStone_yzs").filter(card=>!stones.includes(card))
 					if (!cards.length) player.getStat().card.sha = 0;
 					const suit = get.suit(trigger.cards.filter(card => card.gaintag.includes("wiseStone_yzs")&&get.suit(card))[0])
+					// 赠书、用书和其他失书都只随本次风暴播放一次。赠出梅花时另等回复目标确定。
+					const gain = trigger.getParent();
+					const recipient = gain.name === "gain" && gain.giver === player ? gain.player : null;
+					const stone = lib.skill.wiseStone_yzs;
+					if (suit === "club") {
+						if (!recipient || !["wiseStone_yzs_sha", "silentSelene_yzs"].includes(gain.getParent().name)) {
+							player.playEffectOL(stone.WaterEffect);
+						}
+					} else if (stone.BookEffects[suit]) player.playEffectOL(stone.BookEffects[suit], recipient);
 					if (suit == "heart") {
 						player.popup("火神之光")
 						if (_status._yzsStorm != "FireStorm") player.yzs_changeStorm("FireStorm")
@@ -10363,6 +10682,7 @@ const skills = {
 				async content(event, trigger, player) {
 					if (trigger.wiseStone_yzs) {
 						if (!player.countExpansions("wiseStone_yzs")) {
+							player.playEffectOL(lib.skill.wiseStone_yzs.RefillEffect);
 							const cards = get.cards(3);
 							let next = player.addToExpansion(cards, "draw")
 							next.gaintag.add("wiseStone_yzs");
@@ -10384,6 +10704,7 @@ const skills = {
 					return (event.name != "phase" || game.phaseNumber == 0) && !player.countExpansions("wiseStone_yzs")
 				},
 				async content(event, trigger, player) {
+					player.playEffectOL(lib.skill.wiseStone_yzs.RefillEffect);
 					const cards = get.cards(3);
 					let next = player.addToExpansion(cards, "draw")
 					next.gaintag.add("wiseStone_yzs");
@@ -10469,6 +10790,7 @@ const skills = {
 		enable: "phaseUse",
 		async content(event, trigger, player) {
 			player.yzs_removePP()
+			player.playEffectOL(lib.skill.wiseStone_yzs.DrawEffect);
 			await player.draw(3);
 		},
 		ai: {
@@ -10484,6 +10806,46 @@ const skills = {
 		},
 	},
 	"silentSelene_yzs": {
+		Effect: function (player, target) {
+			lib.skill.silentSelene_yzs.playMoon?.(player, target);
+		},
+		playMoon(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1640, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const end = ends[0] || { x: 0, y: 0 };
+				const veil = ease(t / 0.3), eclipse = ease((t - 0.2) / 0.5);
+				// 月弧护住伤害承受者。来自外圈的弹幕触及月轮时化成星屑。
+				ctx.translate(end.x, end.y);
+				glow(0, 0, 121 * veil, "#6e66f39e");
+				ctx.save();
+				ctx.scale(veil, veil);
+				ring(0, 0, 68, "#e8eaff", 2.4);
+				ring(0, 0, 75, "#b69bff", 1.5);
+				for (let i = 0; i < 12; i++) {
+					const a = i * tau / 12 + t * 1.5;
+					star(Math.cos(a) * 71, Math.sin(a) * 71, i % 3 ? 5 : 12, a, "#fff4c3", 4);
+				}
+				glow(0, 0, 68, "#f8db96b0");
+				ctx.beginPath();
+				ctx.arc(0, 0, 46, 0, tau);
+				ctx.fillStyle = "#fff4bf";
+				ctx.fill();
+				ctx.clip();
+				ctx.beginPath();
+				ctx.arc(55 - 38 * eclipse, -10, 43, 0, tau);
+				ctx.fillStyle = "#322862";
+				ctx.fill();
+				ctx.restore();
+				star(16, -9, 16 * eclipse, t, "#fffaff", 4, 0.19);
+				for (let i = 0; i < 8; i++) {
+					const u = ease((t - i * 0.035) / 0.34), scatter = ease((t - i * 0.035 - 0.34) / 0.36);
+					for (const side of [-1, 1]) {
+						const a = i * tau / 8 + side * scatter * 0.26;
+						const r = 135 - 65 * u + 41 * scatter;
+						star(Math.cos(a) * r, Math.sin(a) * r, 9 * (1 - scatter), a, u < 1 ? "#ffa0ce" : "#cdeaff", 4);
+					}
+				}
+			});
+		},
 		nobracket: true,
 		audio: "ext:一中杀/audio/skill:1",
 		"prompt2": "你可将1张【藏书】展示并给予对方，然后无效之。",
@@ -10532,6 +10894,7 @@ const skills = {
 			await player.showCards("【沉静的月神】展示牌",event.cost_data)
 			await player.give(event.cost_data, target);
 			trigger.cancel();
+			player.playEffectOL(lib.skill.silentSelene_yzs.Effect, trigger.player);
 			let suit;
 			if (get.suit(event.cost_data)) suit = get.suit(event.cost_data);
 			if (suit == "heart") {
@@ -10554,7 +10917,10 @@ const skills = {
 						return get.recoverEffect(target, get.player(), get.player());
 					})
 					.forResult();
-				if (result.bool) { await result.targets[0].recover(); }
+				if (result.bool) {
+					player.playEffectOL(lib.skill.wiseStone_yzs.BookEffects.club, result.targets[0]);
+					await result.targets[0].recover();
+				} else player.playEffectOL(lib.skill.wiseStone_yzs.WaterEffect);
 			}
 		}
 	},

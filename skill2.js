@@ -5576,6 +5576,105 @@ const skills = {
 	},
 	//稗田阿求
 	qiuwen_yzs: {
+		PrintEffect: player => lib.skill.qiuwen_yzs.playSeal?.(player),
+		DrawEffect: player => lib.skill.qiuwen_yzs.playPages?.(player),
+		// 求闻与转世共用金轴纸卷。展开宽度由两侧卷轴控制。
+		scroll({ ctx, glow }, open) {
+			const width = 62 * open;
+			glow(0, 0, 109 * open, "#c798ffbb");
+			ctx.fillStyle = "#ffeac0";
+			ctx.fillRect(-width, -32, width * 2, 64);
+			ctx.fillStyle = "#be794b";
+			for (const y of [-28, 27]) ctx.fillRect(-width, y, width * 2, 1);
+			for (const side of [-1, 1]) {
+				const x = side * (width + 2);
+				ctx.fillStyle = "#482454";
+				ctx.fillRect(x - 6, -39, 12, 78);
+				ctx.fillStyle = "#b475be";
+				ctx.fillRect(x - 3, -35, 3, 70);
+				ctx.fillStyle = "#ffcf71";
+				for (const y of [-41, 35]) ctx.fillRect(x - 7, y, 14, 6);
+			}
+		},
+		playSeal(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1330, (fx, t) => {
+				const { ctx, ease, star, tau } = fx;
+				const open = ease(t / 0.26), ink = ease((t - 0.17) / 0.33), seal = ease((t - 0.36) / 0.17);
+				ctx.translate(0, 22);
+				ctx.rotate(-0.14);
+				lib.skill.qiuwen_yzs.scroll(fx, open);
+				// 毛笔自右向左落墨，左下角钤朱印。
+				for (let i = 0; i < 4; i++) {
+					const x = 46 - i * 14;
+					ctx.fillStyle = "#452749";
+					for (let j = 0; j < 5 - i % 2; j++) {
+						const h = ease((ink * 4 - i) * 5 - j);
+						ctx.fillRect(x - 2, -20 + 8 * j, 4 + (j + i) % 3, h * 6);
+					}
+				}
+				ctx.save();
+				ctx.translate(48 - 68 * ink, 16 - 38 * Math.sin(ink * Math.PI));
+				ctx.rotate(0.65 + ink * 0.28);
+				ctx.fillStyle = "#693753";
+				ctx.fillRect(-4, -91, 8, 72);
+				ctx.fillStyle = "#ffcf76";
+				for (const y of [-91, -28, -22]) ctx.fillRect(-5, y, 10, 3);
+				ctx.beginPath();
+				ctx.moveTo(-4, -19);
+				ctx.quadraticCurveTo(-10, -10, 0, 0);
+				ctx.quadraticCurveTo(10, -10, 4, -19);
+				ctx.fillStyle = "#29192e";
+				ctx.fill();
+				ctx.restore();
+				if (!seal) return;
+				ctx.translate(-31, 3);
+				ctx.scale(1.9 - seal * 0.9, 1.9 - seal * 0.9);
+				ctx.globalAlpha *= seal;
+				ctx.fillStyle = "#c13d37";
+				ctx.fillRect(-19, -19, 38, 38);
+				ctx.strokeStyle = ctx.fillStyle = "#fff0c9";
+				ctx.lineWidth = 1.5;
+				ctx.strokeRect(-16, -16, 32, 32);
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = "bold 25px KaiTi, serif";
+				ctx.fillText("求", 0, 2);
+				for (let i = 0; i < 9; i++) {
+					const a = i * tau / 9, r = 27 + 80 * (t - 0.36);
+					star(r * Math.cos(a), r * Math.sin(a), 5, t, "#ffdf77", 4, 0.22);
+				}
+			});
+		},
+		playPages(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1380, ({ ctx, ease, glow, star, tau }, t) => {
+				// 三枚签笺分别展开，留出下方朱印的位置。
+				for (let i = -1; i <= 1; i++) {
+					const open = ease((t - (i + 1) * 0.08) / 0.35), close = ease((t - 0.68) / 0.32);
+					const spread = open * (1 - close);
+					ctx.save();
+					ctx.translate(i * 47 * spread, -(55 - 14 * Math.abs(i)) * spread);
+					ctx.rotate(i * 0.33 * spread);
+					ctx.scale(spread, spread);
+					glow(0, 0, 58, "#cfadff");
+					ctx.fillStyle = "#5b306e";
+					ctx.fillRect(-21, -30, 42, 60);
+					ctx.lineWidth = 2;
+					ctx.strokeStyle = "#ffe3a0";
+					ctx.strokeRect(-21, -30, 42, 60);
+					ctx.fillStyle = "#fff1cf";
+					ctx.fillRect(-16, -25, 32, 50);
+					ctx.fillStyle = "#d44568";
+					ctx.fillRect(6, -30, 6, 13);
+					star(0, 2, 14, t + i, "#9b58be", 5, 0.66);
+					star(0, 2, 7, t + i, "#ffdd7f", 5);
+					ctx.restore();
+				}
+				for (let i = 0; i < 15; i++) {
+					const a = i * tau / 15 + t, r = (i % 2 ? 76 : 94) * ease(t / 0.5);
+					star(r * Math.cos(a), -39 + r * Math.sin(a) * 0.56, 4 + i % 4, a, "#ffe5a0", 4, 0.26);
+				}
+			});
+		},
 		group: ["qiuwen_yzs_onuse"],
 		locked: true,
 		subSkill: {
@@ -5601,8 +5700,7 @@ const skills = {
 				silent: true,
 				popup: false,
 				filter: function (event, player) {
-					if (event.card?.storage.qiuwen_yzs) return true;
-					return false
+					return event.card?.storage?.qiuwen_yzs;
 				},
 				async content(event, trigger, player) {
 					let result2 = await player.chooseBool("是否令【求闻】失效，然后摸3张牌并弃半数取下张手牌？")
@@ -5618,6 +5716,7 @@ const skills = {
 						.forResult();
 					if (result2.bool) {
 						player.tempBanSkill("qiuwen_yzs");
+						player.playEffectOL(lib.skill.qiuwen_yzs.DrawEffect);
 						await player.draw(3);
 						const num = Math.floor(player.countCards("h") / 2);
 						if (num > 0) {
@@ -5635,6 +5734,8 @@ const skills = {
 									if (get.type(i) == "equip" || get.type(i) == "delay") continue;
 									player.markAuto("qiuwen_yzs", [i.name])
 								}
+								// 同批弃牌只显示一次更新后的公开总点数。
+								if (result.cards.length) player.playEffectOL(lib.skill.zhuanshi_yzs.RecordEffect);
 							}
 						}
 					};
@@ -5710,6 +5811,7 @@ const skills = {
 					},
 					async precontent(event, trigger, player) {
 						player.logSkill("qiuwen_yzs");
+						player.playEffectOL(lib.skill.qiuwen_yzs.PrintEffect);
 						player.addTempSkill("qiuwen_yzs_used");
 						player.markAuto("qiuwen_yzs_used", [event.result.card.name]);
 					},
@@ -5747,6 +5849,98 @@ const skills = {
 		},
 	},
 	zhuanshi_yzs: {
+		RecordEffect: player => lib.skill.zhuanshi_yzs.playRecord?.(player, player.countMark("zhuanshi_yzs")),
+		DeathEffect: player => lib.skill.zhuanshi_yzs.playHourglass?.(player),
+		GiftEffect: (player, target) => lib.skill.zhuanshi_yzs.playLetter?.(player, target),
+		playRecord(player, total) {
+			const color = total >= 30 ? "#bc2d3f" : "#5b3174";
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1470, (fx, t) => {
+				const { ctx, ease, tau, star } = fx;
+				const open = ease(t / 0.28), fill = ease((t - 0.09) / 0.38);
+				lib.skill.qiuwen_yzs.scroll(fx, open);
+				// 三十刻代表一世，达到阈值后保留实际点数。
+				for (let i = 0; i < 30; i++) {
+					const a = i * tau / 30 - tau / 4;
+					const x = 81 * Math.cos(a), y = 66 * Math.sin(a);
+					star(x, y, (i % 5 ? 5 : 9) * open, a, i < total * fill ? "#ffdc78" : "#b499c477", 4, 0.35);
+				}
+				ctx.globalAlpha *= ease((t - 0.17) / 0.15);
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.font = "bold 38px Georgia, serif";
+				ctx.fillStyle = color;
+				ctx.fillText(String(total), -18, 0, 61);
+				ctx.font = "bold 23px Georgia, serif";
+				ctx.fillText("/30", 28, 4);
+			});
+		},
+		playHourglass(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1640, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const open = ease(t / 0.25), fall = ease((t - 0.14) / 0.56), close = ease((t - 0.7) / 0.26);
+				// 阳寿耗尽，墨轮收束，刻度化作飞散的金砂。
+				const size = open * (1 - close);
+				glow(0, 0, 115 * size, "#aa508b");
+				for (let i = 0; i < 30; i++) {
+					const a = i * tau / 30 - tau / 4 + t;
+					const r = 76 * open + (32 + 9 * (i % 5)) * close;
+					star(r * Math.cos(a), r * Math.sin(a) - 35 * close, 4 + i % 3, a, i < fall * 30 ? "#db95e9" : "#ffdb73", 4, 0.28);
+				}
+				ctx.scale(size, size);
+				ctx.fillStyle = "#21112ff2";
+				ring(0, 0, 65, "#e4a8fd", 2);
+				ctx.fill();
+				ring(0, 0, 60, "#9665ab", 1);
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(1, side);
+					ctx.fillStyle = "#ffc272";
+					ctx.fillRect(-31, -42, 62, 6);
+					ctx.beginPath();
+					ctx.moveTo(-25, -36);
+					ctx.bezierCurveTo(-25, -11, -3, -14, -3, 0);
+					ctx.lineTo(3, 0);
+					ctx.bezierCurveTo(3, -14, 25, -11, 25, -36);
+					ctx.closePath();
+					ctx.strokeStyle = "#efceff";
+					ctx.lineWidth = 2;
+					ctx.stroke();
+					ctx.clip();
+					ctx.fillStyle = "#ffbd6a";
+					if (side > 0) ctx.fillRect(-25, -31 * (1 - fall), 50, 31 * (1 - fall));
+					else ctx.fillRect(-25, -36, 50, 30 * fall);
+					ctx.restore();
+				}
+				ctx.fillStyle = "#ffbd6a";
+				if (fall < 1) ctx.fillRect(-1, -3, 2, 39 - 30 * fall);
+			});
+		},
+		playLetter(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1380, ({ ctx, ends, tau, ease, glow, star }, t) => {
+				const { x, y } = ends[0] || { x: 0, y: 0 };
+				const move = ease((t - 0.11) / 0.64), arrive = ease((t - 0.64) / 0.29);
+				for (let i = 1; i <= 15; i++) {
+					const u = ease((t - 0.11 - i * 0.018) / 0.64);
+					star(x * u, y * u - 59 * Math.sin(Math.PI * u) + 8 * Math.sin(i), 9 - i * 0.5, i + t, i % 2 ? "#d799ff" : "#ffdb82", 4);
+				}
+				ctx.translate(x * move, y * move - 59 * Math.sin(Math.PI * move));
+				ctx.rotate(0.26 * Math.sin(tau * move));
+				const size = ease(t / 0.21) * (1 - arrive * 0.4);
+				ctx.scale(size, size);
+				glow(0, 0, 75, "#ffb264cf");
+				ctx.fillStyle = "#fff1c6";
+				ctx.fillRect(-34, -22, 68, 44);
+				ctx.strokeStyle = "#d5954c";
+				ctx.lineWidth = 2;
+				ctx.strokeRect(-34, -22, 68, 44);
+				ctx.beginPath();
+				ctx.moveTo(-34, -22);
+				ctx.lineTo(0, 2);
+				ctx.lineTo(34, -22);
+				ctx.stroke();
+				star(0, 0, 13, -tau / 4, "#be354b", 6, 0.75);
+				star(0, 0, 7, t, "#ffdf83", 5);
+			});
+		},
 		group: ["zhuanshi_yzs_revive", "zhuanshi_yzs_die"],
 		subSkill: {
 			die: {
@@ -5849,11 +6043,13 @@ const skills = {
 					.forResult()
 				if (result?.bool) {
 					player.chat("收下吧 " + get.translation(result.targets[0]) + "，这是我最后的波纹了！")
+					player.playEffectOL(lib.skill.zhuanshi_yzs.GiftEffect, result.targets[0]);
 					await player.give(result.cards, result.targets[0]);
 				} else {
 					break;
 				}
 			}
+			player.playEffectOL(lib.skill.zhuanshi_yzs.DeathEffect);
 			await player.die(event);
 			player.chat("卒，享年30岁");
 		},

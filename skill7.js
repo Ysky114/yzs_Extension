@@ -986,7 +986,7 @@ const skills = {
 	yzs_xushici: {
 		Effect: async function (player, target) {
 			const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
+			game.yzs_playAudio("ext:一中杀/audio/skill/xushici_yzs2.mp3");
 			// 1. 基础准备
 			let others = game.players.concat(game.dead).filter(cur => cur != player && cur != target);
 			let pRect = player.getBoundingClientRect();
@@ -1262,7 +1262,7 @@ const skills = {
 				"_priority": 0,
 			},
 		},
-		audio: "xushici_yzs",
+	//	audio: "xushici_yzs",
 		nobracket: true,
 		enable: "phaseUse",
 		position: "h",
@@ -1323,7 +1323,7 @@ const skills = {
 				game.broadcastAll(() => {
 					var video = game.yzs_createEffectMedia("VIDEO");
 					video.className = "anime";
-
+					game.yzs_playAudio("ext:一中杀/audio/skill/xushici_yzs2.mp3");
 					Object.assign(video, {
 						src: lib.assetURL + "/extension/一中杀/image/background/xushici_yzs2.MP4",
 						autoplay: true,//准备就绪后自动播放
@@ -1361,7 +1361,7 @@ const skills = {
 				game.broadcastAll(() => {
 					var video = game.yzs_createEffectMedia("VIDEO");
 					video.className = "anime";
-
+					game.yzs_playAudio("ext:一中杀/audio/skill/xushici_yzs1.mp3");
 					Object.assign(video, {
 						src: lib.assetURL + "/extension/一中杀/image/background/xushici_yzs.MP4",
 						autoplay: true,//准备就绪后自动播放
@@ -5177,9 +5177,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		//	game.log(evt.triggername)
 			let str = ``;
 			if (evt.triggername == "damageBegin2") {
-				str += `你即将对${get.translation(trigger.player)}造成${trigger.num}点伤害，你可弃置任意角色1张手牌，若为红桃，令之+1，`
+				str += `你即将对${get.translation(trigger.player)}造成${trigger.num}点伤害，你可弃置任意角色1张牌，若为红桃，令之+1，`
 			} else {
-				if (trigger.source) str += `你即将受到${get.translation(trigger.source)}对你造成的${trigger.num}点伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
+				if (trigger.source) str += `你即将受到${get.translation(trigger.source)}对你造成的${trigger.num}点伤害，你可弃置任意角色1张牌，若为红桃，令之-1，`
 				else str += `你即将受到${trigger.num}点无来源伤害，你可弃置任意角色1张手牌，若为红桃，令之-1，`
 			}
 			str += `然后你摸1张牌；否则本技能本回合失效。`;
@@ -5195,7 +5195,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			};
 			event.result = await player.chooseTarget("狮子心", str, false)
 				.set("filterTarget", (card, player, target) => {
-					return !target.hasSkill("hidden_yzs") && target.countDiscardableCards(player, "h");
+					return !target.hasSkill("hidden_yzs") && target.countDiscardableCards(player, "he");
 				})
 				.set("attacking", evt.triggername === "damageBegin2")
 				.set("lethal", trigger.num >= trigger.player.hp + (trigger.player.hujia || 0) - Number(evt.triggername === "damageBegin2"))
@@ -5207,7 +5207,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		async content(event, trigger, player) {
 			const target = event.targets[0];
-			let result = await player.discardPlayerCard(target, "h", 1, true)
+			let result = await player.discardPlayerCard(target, "he", 1, true)
 				.set("ai", button => {
 					const { player, target } = get.event(), card = button.link;
 					if (target !== player && !target.hasSkill("yzs_LittleKing_visible") && !card.isKnownBy?.(player)) return 1;

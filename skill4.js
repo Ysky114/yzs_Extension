@@ -1018,6 +1018,124 @@ const skills = {
 	},
 	//埴安神袿姬
 	zaoxingshu_yzs: {
+		BasicEffect: player => lib.skill.zaoxingshu_yzs.playClay?.(player, "basic"),
+		TrickEffect: player => lib.skill.zaoxingshu_yzs.playClay?.(player, "trick"),
+		BothEffect: player => lib.skill.zaoxingshu_yzs.playClay?.(player, "both"),
+		CastEffect: player => lib.skill.zaoxingshu_yzs.playClay?.(player, "cast"),
+		playClay(player, mode) {
+			const both = mode === "both", cast = mode === "cast";
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], cast ? 1550 : 1460, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const gold = "#ffda8d", clay = "#de7447", jade = "#6df3db";
+				const form = ease(t / 0.34), rise = ease((t - 0.12) / 0.43), flash = ease((t - 0.58) / 0.28);
+				// 陶轮上两道釉线反向旋转，碎片向陶坯聚拢。
+				ctx.save();
+				ctx.translate(0, 48);
+				ctx.scale(form, form * 0.29);
+				for (let i = 0; i < 2; i++) {
+					const r = i ? 84 : 65, color = i ? gold : jade;
+					ring(0, 0, r, color, 3);
+					for (let j = 0; j < 8; j++) {
+						const a = j * tau / 8 + (i ? 1 : -1) * t * 4;
+						star(r * Math.cos(a), r * Math.sin(a), 8, a, color, 4, 0.52);
+					}
+				}
+				ctx.restore();
+				for (let i = 0; i < 18; i++) {
+					const a = i * tau / 18 + t * 3, r = (80 + i % 4 * 10) * (1 - rise + flash);
+					const color = i % 3 === 0 ? gold : mode === "basic" || (mode !== "trick" && i % 2) ? clay : jade;
+					star(Math.cos(a) * r, Math.sin(a) * r + 42 * (1 - form), 6 * (1 - rise + flash), a, color, 4, 0.5);
+				}
+				const shape = type => {
+					const basic = type === "basic", color = basic ? "#ff9c58" : jade;
+					const lift = ease((t - (both && !basic ? 0.12 : 0.03)) / 0.32);
+					ctx.save();
+					ctx.translate(both ? (basic ? -44 : 44) : 0, 47 - 55 * lift + 3 * Math.sin(t * tau));
+					const size = both ? 0.77 : 1;
+					ctx.scale(size * (1.18 - 0.18 * lift), size * lift);
+					glow(0, 0, 92, color + "bd");
+					ctx.lineWidth = 2.6;
+					ctx.strokeStyle = "#ffedbe";
+					if (basic) {
+						// 基本牌塑成赤陶踊人埴轮，双臂一举一垂。
+						for (const side of [-1, 1]) {
+							ctx.beginPath();
+							ctx.moveTo(side * 18, 0);
+							ctx.quadraticCurveTo(side * 47, -6, side * 44, side * 30 - 3);
+							ctx.strokeStyle = "#ffe5ae";
+							ctx.lineWidth = 17;
+							ctx.stroke();
+							ctx.strokeStyle = clay;
+							ctx.lineWidth = 12;
+							ctx.stroke();
+						}
+						ctx.beginPath();
+						ctx.moveTo(-28, 51);
+						ctx.lineTo(-22, -29);
+						ctx.bezierCurveTo(-20, -58, 20, -58, 22, -29);
+						ctx.lineTo(28, 51);
+						ctx.quadraticCurveTo(0, 57, -28, 51);
+						ctx.fillStyle = clay;
+						ctx.fill();
+						ctx.strokeStyle = "#ffe5ae";
+						ctx.lineWidth = 2.4;
+						ctx.stroke();
+						ctx.fillStyle = "#542237";
+						for (const x of [-10, 10, 0]) {
+							ctx.beginPath();
+							ctx.ellipse(x, x ? -25 : -11, 3.7, 5.5, 0, 0, tau);
+							ctx.fill();
+						}
+						ctx.fillRect(-24, 14, 48, 13);
+						star(0, 20, 12, 0, gold, 4, 0.62);
+						star(0, 20, 7, 0, jade, 4, 0.62);
+						for (let j = -2; j <= 2; j++) star(j * 10, 41, 4, 0, gold, 4, 0.6);
+					} else {
+						// 锦囊牌展开青釉纹卷，使用技能时纹饰凝为一张牌。
+						const w = cast ? 35 : 43;
+						ctx.rotate(cast ? (1 - lift) * 1.2 : -0.13);
+						ctx.fillStyle = cast ? "#302451" : "#135663";
+						ctx.fillRect(-w, -48, 2 * w, 96);
+						ctx.strokeRect(-w, -48, 2 * w, 96);
+						ctx.strokeStyle = jade;
+						ctx.strokeRect(5 - w, -43, 2 * w - 10, 86);
+						if (!cast) {
+							for (const side of [-1, 1]) {
+								ctx.fillStyle = "#924932";
+								ctx.fillRect(side * w - 5, -55, 10, 110);
+								ctx.fillStyle = gold;
+								for (const y of [-55, 47]) ctx.fillRect(side * w - 7, y, 14, 8);
+							}
+						}
+						for (let j = 0; j < 4; j++) {
+							star((j % 2 ? 1 : -1) * (w - 13), j < 2 ? 34 : -34, 5, 0, gold, 4);
+						}
+						ring(0, 0, 23, gold, 1.5);
+						if (cast) {
+							for (let j = 0; j < 6; j++) {
+								ctx.rotate(tau / 6);
+								star(0, -15, 12, Math.PI / 2, j % 2 ? clay : jade, 4, 0.6);
+							}
+							star(0, 0, 12, 0, gold, 6);
+						} else {
+							ctx.beginPath();
+							for (let j = 0; j <= 60; j++) {
+								const a = j * 0.24 - t * tau, r = 19 - j * 0.29;
+								ctx.lineTo(r * Math.cos(a), r * Math.sin(a));
+							}
+							ctx.lineWidth = 3;
+							ctx.strokeStyle = jade;
+							ctx.stroke();
+						}
+					}
+					const x = -58 + 116 * rise;
+					glow(x, -30, 27 * Math.sin(Math.PI * rise), "#fff6bb");
+					star(x, -30, 15 * Math.sin(Math.PI * rise), t, "#fffbe6", 4);
+					ctx.restore();
+				};
+				if (both || mode === "basic") shape("basic");
+				if (mode !== "basic") shape(mode);
+			});
+		},
 		group: ["zaoxingshu_yzs_ex", "zaoxingshu_yzs_directHit","zaoxingshu_yzs_gain"],
 		subSkill: {
 			ex: {
@@ -1083,6 +1201,11 @@ const skills = {
 						})
 						.forResult()
 					if (!result.bool) return;
+					// 仅表现确认加入的类别，同批同类牌名共用一次动画。
+					const art = lib.skill.zaoxingshu_yzs;
+					const types = new Set(result.links.map(card => get.type(card)));
+					if (types.has("basic")) player.playEffectOL(types.has("trick") ? art.BothEffect : art.BasicEffect);
+					else if (types.has("trick")) player.playEffectOL(art.TrickEffect);
 					for (let i of result.links) {
 						player.markAuto("zaoxingshu_yzs", [i.name])
 						if (get.type(i) == "basic") await player.loseMaxHp();
@@ -1170,6 +1293,7 @@ const skills = {
 					},
 					async precontent(event, trigger, player) {
 						player.logSkill("zaoxingshu_yzs");
+						player.playEffectOL(lib.skill.zaoxingshu_yzs.CastEffect);
 						player.addTempSkill("zaoxingshu_yzs_used", {global:"roundEnd"});
 						player.markAuto("zaoxingshu_yzs_used", [event.result.card.name]);
 					},
@@ -3920,6 +4044,151 @@ const skills = {
 	},
 	//藤原妹红
 	PhoenixLegend_yzs: {
+		GuardEffect: (player, target) => lib.skill.PhoenixLegend_yzs.playGuard?.(player, target),
+		BurstEffect: player => lib.skill.PhoenixLegend_yzs.playPhoenix?.(player),
+		// 以羽根为原点。外沿留一道缺口，内层绘制金色羽轴。
+		plume(ctx, x, y, angle, length, width) {
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(angle);
+			ctx.scale(length, width);
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.bezierCurveTo(0.3, -1.35, 0.65, 0.08, 1, -0.68);
+			ctx.quadraticCurveTo(0.89, 0.23, 0.59, 0.37);
+			ctx.lineTo(0.71, 0.49);
+			ctx.quadraticCurveTo(0.31, 1.12, 0, 0);
+			ctx.fillStyle = "#ff4423";
+			ctx.fill();
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.quadraticCurveTo(0.23, -0.69, 0.54, -0.24);
+			ctx.quadraticCurveTo(0.72, -0.09, 0.92, -0.44);
+			ctx.bezierCurveTo(0.67, 0.23, 0.28, 0.66, 0, 0);
+			ctx.fillStyle = "#ffb523";
+			ctx.fill();
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.quadraticCurveTo(0.29, -0.29, 0.67, -0.04);
+			ctx.quadraticCurveTo(0.2, 0.26, 0, 0);
+			ctx.fillStyle = "#fffbd8";
+			ctx.fill();
+			ctx.restore();
+		},
+		playGuard(player, target) {
+			const plume = lib.skill.PhoenixLegend_yzs.plume;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1490, ({ ctx, ends, ease, glow, ring, star }, t) => {
+				const { x, y } = ends[0] || { x: 0, y: 0 };
+				const shield = ease(t / 0.18) * (1 - ease((t - 0.43) / 0.34));
+				// 先在受保护者身上展开翼盾，再让火羽沿反向弧线飞回承伤者。
+				ctx.save();
+				ctx.translate(x, y);
+				ctx.scale(shield, shield);
+				glow(0, 0, 102, "#ff6928bc");
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(side, 1);
+					for (let i = 0; i < 4; i++) {
+						plume(ctx, 23, i * 9 - 16, -0.51 + i * 0.27 + 0.11 * Math.sin(t * 12), 68 - i * 8, 14);
+					}
+					ctx.restore();
+				}
+				ctx.beginPath();
+				ctx.moveTo(0, -45);
+				ctx.lineTo(38, -31);
+				ctx.bezierCurveTo(38, 15, 33, 29, 0, 51);
+				ctx.bezierCurveTo(-33, 29, -38, 15, -38, -31);
+				ctx.closePath();
+				ctx.fillStyle = "#a91f35";
+				ctx.fill();
+				ctx.lineWidth = 3;
+				ctx.strokeStyle = "#ffec91";
+				ctx.stroke();
+				star(0, 0, 29, 0, "#ffe186", 4, 0.45);
+				star(0, 0, 17, 0, "#fffbe2", 4, 0.39);
+				ctx.restore();
+				for (let i = 12; i >= 0; i--) {
+					const u = ease((t - 0.26 - i * 0.014) / 0.42);
+					if (!u || u >= 1) continue;
+					const px = x * (1 - u), py = y * (1 - u) - 54 * Math.sin(Math.PI * u);
+					if (i) star(px, py, 11 - i * 0.8, i, i % 2 ? "#ff921f" : "#fff6ad", 4);
+					else {
+						glow(px, py, 41, "#ff7621");
+						plume(ctx, px, py, Math.atan2(y + 54 * Math.PI * Math.cos(Math.PI * u), x), 55, 15);
+					}
+				}
+				const hit = ease((t - 0.59) / 0.25);
+				glow(0, 0, hit * 100, "#ff532abc");
+				ring(0, 0, hit * 80, "#ffb448", 2);
+				star(0, 0, hit * 43, t, "#fff2ae", 6, 0.19);
+			});
+		},
+		playPhoenix(player) {
+			const plume = lib.skill.PhoenixLegend_yzs.plume;
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1920, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const gather = ease(t / 0.27), lift = ease((t - 0.16) / 0.32), wave = ease((t - 0.22) / 0.43);
+				// 六枚护甲火印收拢，白热冲击波向外迸开。
+				if (gather < 1) {
+					for (let i = 0; i < 6; i++) {
+						const a = i * tau / 6 + gather * 1.9, r = 104 * (1 - gather);
+						const x = Math.cos(a) * r, y = Math.sin(a) * r;
+						glow(x, y, 31, "#ff5422");
+						star(x, y, 17, a, "#ffe473", 4, 0.66);
+					}
+				}
+				glow(0, 0, 148 * gather, "#fe3219cb");
+				if (wave && wave < 1) {
+					ctx.save();
+					ctx.globalAlpha *= 1 - wave;
+					glow(0, 0, 150, "#fffbe5");
+					ring(0, 0, 152 * wave, "#fff394", 8);
+					ctx.restore();
+				}
+				for (let i = 0; i < 30; i++) {
+					const a = i * tau / 30 + 0.3 * t, r = (89 + i % 5 * 13) * wave;
+					star(Math.cos(a) * r, Math.sin(a) * r - 39 * t, (3 + i % 4) * wave, a, i % 3 ? "#ff8b22" : "#fffcd2", 4, 0.24);
+				}
+				if (!lift) return;
+				ctx.translate(0, 25 * (1 - lift) - 54 * ease((t - 0.7) / 0.3));
+				ctx.scale(lift, lift);
+				glow(0, -30, 69, "#ffdf69");
+				ring(0, -29, 46, "#ffdb65", 2);
+				// 尾羽随上升气流摇曳，双翼从折叠到舒展，每层飞羽略有时差。
+				for (let i = -2; i <= 2; i++) {
+					plume(ctx, 0, 1, tau / 4 + i * 0.28 + 0.12 * Math.sin(11 * t + i), 105 - 12 * Math.abs(i), 17);
+				}
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(side * (0.24 + lift * 0.76), 1);
+					ctx.rotate(0.73 * (1 - lift) + 0.08 * Math.sin(14 * t));
+					for (let i = 0; i < 7; i++) {
+						const a = -0.57 + 0.17 * i + 0.05 * Math.sin(t * 14 - i * 0.28);
+						plume(ctx, 11, -14 + 2 * i, a, 128 - i * 10, 22);
+					}
+					for (let i = 0; i < 5; i++) plume(ctx, 1, -1, -0.61 + i * 0.26, 76 - i * 7, 17);
+					ctx.restore();
+				}
+				// 回首的凤冠、喙、颈与胸前的白焰。
+				for (let i = 0; i < 3; i++) plume(ctx, -3, -43, 3.58 + i * 0.33, 39 - i * 4, 7);
+				ctx.beginPath();
+				ctx.moveTo(0, 34);
+				ctx.bezierCurveTo(-38, -9, -5, -19, -12, -41);
+				ctx.bezierCurveTo(-10, -56, 12, -55, 14, -43);
+				ctx.lineTo(28, -39);
+				ctx.lineTo(11, -34);
+				ctx.bezierCurveTo(0, -22, 32, -13, 0, 34);
+				ctx.fillStyle = "#ff7621";
+				ctx.fill();
+				ctx.lineWidth = 2;
+				ctx.strokeStyle = "#fff0a2";
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.arc(6, -44, 2.6, 0, tau);
+				ctx.fillStyle = "#762033";
+				ctx.fill();
+				star(0, -2, 22, 0, "#fff9cd", 4, 0.37);
+			});
+		},
 		group: ["PhoenixLegend_yzs_start", "PhoenixLegend_yzs_skip", "PhoenixLegend_yzs_sheshen", "PhoenixLegend_yzs_phaseEnd", "PhoenixLegend_yzs_phaseBegin"],
 		locked: true,
 		subSkill: {
@@ -3977,6 +4246,7 @@ const skills = {
 				async content(event, trigger, player) {
 					const num = trigger.num;
 					trigger.cancel();
+					player.playEffectOL(lib.skill.PhoenixLegend_yzs.GuardEffect, trigger.player);
 					if (!trigger.source) await player.damage("nosource", num)
 					else {
 						await player.damage(trigger.source, num);
@@ -4016,6 +4286,7 @@ const skills = {
 				async content(event, trigger, player) {
 					player.yzs_addPP()
 					if (player.hujia >= 6) {
+						player.playEffectOL(lib.skill.PhoenixLegend_yzs.BurstEffect);
 						await player.changeHujia(-player.hujia, "lose");
 						if (player.countCards("h") < 4) {
 							await player.draw(4 - player.countCards("h"));
@@ -4192,6 +4463,85 @@ const skills = {
 		}
 	},
 	HumanBuring_yzs: {
+		DuelEffect: (player, target) => lib.skill.HumanBuring_yzs.playFire?.(player, target, "duel"),
+		HealEffect: player => lib.skill.HumanBuring_yzs.playFire?.(player, null, "heal"),
+		EmberEffect: player => lib.skill.HumanBuring_yzs.playFire?.(player, null, "ember"),
+		playFire(player, target, mode) {
+			const duel = mode === "duel", heat = duel ? "#ff3d16" : "#6d4fff";
+			const edge = duel ? "#ffab27" : "#40c8ff", core = duel ? "#fff8b1" : "#dcffff";
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1480, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				const { x, y } = ends[0] || { x: 0, y: 0 };
+				const open = ease(t / 0.21), fly = ease((t - 0.1) / 0.34), bloom = ease((t - 0.35) / 0.24);
+				const flame = (x, y, angle, size, phase) => {
+					ctx.save();
+					ctx.translate(x, y);
+					ctx.rotate(angle);
+					ctx.scale(size, size);
+					const bend = 16 * Math.sin(phase + 17 * t);
+					for (const color of [heat, edge, core]) {
+						ctx.beginPath();
+						ctx.moveTo(0, 0);
+						ctx.bezierCurveTo(-24, -3, -19, -25, -12, -33);
+						ctx.lineTo(-8, -22);
+						ctx.bezierCurveTo(5, -34, -13, -45, bend, -65);
+						ctx.bezierCurveTo(bend * 0.4, -39, 19, -40, 13, -22);
+						ctx.lineTo(18, -30);
+						ctx.quadraticCurveTo(25, -4, 0, 0);
+						ctx.fillStyle = color;
+						ctx.fill();
+						ctx.scale(0.6, 0.65);
+					}
+					ctx.restore();
+				};
+				// 红牌的火流从施术者喷向决斗目标，落点爆开一簇向上的烈焰。
+				if (duel) {
+					for (let i = 16; i >= 0; i--) {
+						const u = ease((t - 0.1 - i * 0.014) / 0.34);
+						if (u === 1) continue;
+						const a = Math.sin(Math.PI * u), px = u * x, py = u * y - (49 + i % 3 * 8) * a;
+						glow(px, py, (34 - i) * open, heat + "d9");
+						star(px, py, (22 - i) * open, i + t, i % 2 ? edge : core, 5, 0.58);
+					}
+					if (!bloom) return;
+					ctx.translate(x * fly, y * fly);
+					glow(0, 0, 119 * bloom, heat);
+					ring(0, 42, 79 * bloom, edge, 3, 19 * bloom);
+					for (let i = -3; i <= 3; i++) {
+						const size = 1.97 - 0.3 * Math.abs(i) + 0.18 * Math.cos(i * 2 + 15 * t);
+						flame(i * 16, 44, i * 0.11, size * bloom, i * 3);
+					}
+				} else {
+					// 黑牌的冷焰由外向内回旋。仅弃一张时没有回复，保留火环，不显示回复印记。
+					const r = 78 - bloom * 36;
+					glow(0, 0, 111 * open, heat + "be");
+					for (let i = 0; i < 7; i++) {
+						const a = i * tau / 7 - 3.8 * t;
+						flame(Math.cos(a) * r, Math.sin(a) * r, a + 0.39, open * 0.94, i);
+					}
+					if (mode === "heal" && bloom) {
+						ctx.save();
+						ctx.scale(bloom, bloom);
+						ctx.beginPath();
+						ctx.moveTo(0, 32);
+						ctx.bezierCurveTo(-75, -15, -21, -52, 0, -20);
+						ctx.bezierCurveTo(21, -52, 75, -15, 0, 32);
+						ctx.fillStyle = "#3a277a";
+						ctx.fill();
+						ctx.lineWidth = 3;
+						ctx.strokeStyle = core;
+						ctx.stroke();
+						ctx.fillStyle = core;
+						ctx.fillRect(-16, -7, 32, 9);
+						ctx.fillRect(-4.5, -18.5, 9, 32);
+						ctx.restore();
+					}
+				}
+				for (let i = 0; i < 22; i++) {
+					const u = (t * 1.54 + i * 0.39) % 1;
+					star(82 * Math.sin(i * 2.4 + u * 0.7), 62 - 160 * u, 7 * Math.sin(Math.PI * u), i, i % 2 ? edge : core, 4, 0.25);
+				}
+			});
+		},
 		subSkill: {
 			juedou: {
 				name: `惜命「不死之身的舍身击」`,
@@ -4263,11 +4613,14 @@ const skills = {
 			await player.discard(event.cards, player);
 			if (event.cards.some(card => get.color(card, player) == "red")) {
 				await player.logSkill("HumanBuring_yzs_juedou")
+				player.playEffectOL(lib.skill.HumanBuring_yzs.DuelEffect, event.targets[0]);
 				await player.useCard({ name: "juedou", isCard: false }, event.targets[0]);
 				await player.draw();
 			} else {
 				await player.logSkill("HumanBuring_yzs_recover")
 				let num = Math.floor(event.cards.length / 2);
+				const fire = lib.skill.HumanBuring_yzs;
+				player.playEffectOL(num > 0 ? fire.HealEffect : fire.EmberEffect);
 				if (num > 0) await player.recover(num);
 			}
 		},
@@ -4292,6 +4645,79 @@ const skills = {
 	},
 	//哆来咪 苏伊特
 	DreamCatcher_yzs: {
+		ExchangeEffect: (player, target) => lib.skill.DreamCatcher_yzs.playExchange?.(player, target),
+		// 两种牌背仅代表交换方向，不读取手牌的牌面、颜色或数量。
+		dreamCard({ ctx, tau, glow, star }, x, y, size, tilt, pink) {
+			ctx.save();
+			ctx.translate(x, y);
+			ctx.rotate(tilt);
+			ctx.scale(size, size);
+			const color = pink ? "#ffa0df" : "#86faff";
+			glow(0, 0, 47, color + "c0");
+			ctx.fillStyle = pink ? "#612659" : "#22216c";
+			ctx.fillRect(-17, -24, 34, 48);
+			ctx.strokeStyle = color;
+			ctx.lineWidth = 2;
+			ctx.strokeRect(-17, -24, 34, 48);
+			ctx.lineWidth = 1;
+			ctx.strokeRect(-13, -20, 26, 40);
+			ctx.beginPath();
+			ctx.arc(0, 0, 10, -1.26, 1.26, true);
+			ctx.quadraticCurveTo(-9, -1, 3, -9.5);
+			ctx.fillStyle = "#fff1ae";
+			ctx.fill();
+			star(5, -3, 6, -tau / 4, color, 4, 0.35);
+			ctx.restore();
+		},
+		playExchange(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1580, (fx, t) => {
+				const { ctx, ends, tau, ease, glow, ring, star } = fx;
+				const { x, y } = ends[0] || { x: 0, y: 0 };
+				const open = ease(t / 0.25), swap = ease((t - 0.15) / 0.67);
+				ctx.translate(x, y - 13);
+				ctx.scale(open, open);
+				glow(0, 0, 111, "#7757f4a1");
+				ring(0, 0, 71, "#ffcf93", 3);
+				ring(0, 0, 65, "#ebacff");
+				// 绳结与下垂的三根羽穗。
+				for (let i = 0; i < 12; i++) {
+					const a = i * tau / 12;
+					ctx.beginPath();
+					ctx.moveTo(65 * Math.cos(a), 65 * Math.sin(a));
+					ctx.lineTo(65 * Math.cos(a + tau / 3), 65 * Math.sin(a + tau / 3));
+					ctx.strokeStyle = "#ceb6ff9e";
+					ctx.stroke();
+					star(71 * Math.cos(a), 71 * Math.sin(a), 6, a, i % 2 ? "#f7aaff" : "#fff3af", 4, 0.5);
+				}
+				for (let i = -1; i <= 1; i++) {
+					ctx.save();
+					ctx.translate(40 * i, i ? 58 : 71);
+					ctx.rotate(0.24 * Math.sin(t * 8 + i) - i * 0.28);
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(0, 27);
+					ctx.strokeStyle = "#ffe3ac";
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.moveTo(0, 12);
+					ctx.quadraticCurveTo(-14, 20, 0, 38);
+					ctx.quadraticCurveTo(14, 20, 0, 12);
+					ctx.fillStyle = i ? "#f596da" : "#81eeff";
+					ctx.fill();
+					star(0, 8, 5, 0, "#fffad6", 4);
+					ctx.restore();
+				}
+				// 两张牌循相反的半圆弧交换位置。
+				for (let i = 0; i < 2; i++) {
+					const a = (i + swap) * Math.PI;
+					for (let k = 1; k <= 9; k++) {
+						const u = a - k * 0.15 * swap;
+						star(42 * Math.cos(u), 33 * Math.sin(u), 7 - k * 0.59, u, i ? "#ffc5ed" : "#87ecff", 4);
+					}
+					lib.skill.DreamCatcher_yzs.dreamCard(fx, 42 * Math.cos(a), 33 * Math.sin(a), 1, 0.28 * Math.cos(a) + 0.3 * Math.sin(a), i);
+				}
+			});
+		},
 		group: ["DreamCatcher_yzs_phaseUse"],
 		subSkill: {
 			phaseUse: {
@@ -4349,6 +4775,7 @@ const skills = {
 			let target = trigger.player;
 			await target.loseToDiscardpile(target.getCards('h'));
 			await target.gain(cards, 'gain2')
+			if (cards.length) player.playEffectOL(lib.skill.DreamCatcher_yzs.ExchangeEffect, target);
 			player.addMark(event.name, 1, false)
 			const evt = trigger.getParent("phase", true, true);
 			if (evt?.phaseList) {
@@ -4357,6 +4784,75 @@ const skills = {
 		},
 	},
 	DreamInMe_yzs: {
+		RecastEffect: player => lib.skill.DreamInMe_yzs.playDream?.(player, false),
+		BanEffect: player => lib.skill.DreamInMe_yzs.playDream?.(player, true),
+		playDream(player, seal) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], seal ? 1410 : 1260, (fx, t) => {
+				const { ctx, tau, ease, glow, ring, star } = fx;
+				const open = ease(t / 0.22), burst = ease((t - 0.25) / 0.48);
+				const light = seal ? "#ff98c8" : "#85eeff";
+				ctx.scale(open, open);
+				glow(0, 0, 118, seal ? "#bc3a928f" : "#7268ffbf");
+				// 梦泡凝聚为新牌；封梦时向外碎裂成星屑。
+				for (let i = 0; i < 16; i++) {
+					const a = i * tau / 16 + t * (seal ? -1 : 1);
+					const r = 57 + (i % 4 * 12 + 22) * (seal ? burst : 1 - burst);
+					const x = Math.cos(a) * r, y = Math.sin(a) * r - 12 * t;
+					if (i % 2) star(x, y, 6 + 3 * Math.cos(i + t * 12), a, i % 3 ? light : "#fff3b6", 4, 0.26);
+					else {
+						ring(x, y, 5 + i % 5, light, 1.3);
+						star(x - 3, y - 3, 3, a, "#fffaff", 4);
+					}
+				}
+				ctx.beginPath();
+				ctx.arc(0, 0, 54, 0, tau);
+				ctx.fillStyle = seal ? "#361442df" : "#282368bd";
+				ctx.fill();
+				ring(0, 0, 54, light, 2.5);
+				if (seal) {
+					const close = ease((t - 0.15) / 0.29);
+					for (let i = 0; i < 8; i++) {
+						const a = i * tau / 8 + 0.22;
+						ctx.beginPath();
+						ctx.arc(0, 0, 58 + 22 * burst, a, a + (0.75 - 0.43 * burst));
+						ctx.strokeStyle = "#ce89ff";
+						ctx.lineWidth = 3;
+						ctx.stroke();
+					}
+					// 闭合的眼睑和睫毛标记本阶段失效。
+					ctx.beginPath();
+					ctx.moveTo(-34, -7);
+					ctx.quadraticCurveTo(0, 68 * close - 39, 34, -7);
+					ctx.quadraticCurveTo(0, 29, -34, -7);
+					ctx.fillStyle = "#b370cd";
+					ctx.fill();
+					for (let i = -2; i <= 2; i++) {
+						const y = 11 - 2.25 * i * i;
+						ctx.moveTo(i * 12, y);
+						ctx.lineTo(i * 15, y + 10 * close);
+					}
+					ctx.lineWidth = 3.8;
+					ctx.strokeStyle = "#ffd4ec";
+					ctx.stroke();
+					star(0, -20, 11, t * 3, "#fff4bd", 4, 0.26);
+				} else {
+					ctx.beginPath();
+					ctx.arc(0, 0, 48, -2.9, -1.72);
+					ctx.strokeStyle = "#fffaff";
+					ctx.lineWidth = 4;
+					ctx.stroke();
+					const card = lib.skill.DreamCatcher_yzs.dreamCard;
+					for (const side of [-1, 1]) {
+						ctx.save();
+						ctx.globalAlpha *= 1 - burst;
+						card(fx, side * 45 * (1 - burst), 12, 1, side * 0.46, side > 0);
+						ctx.restore();
+					}
+					card(fx, 0, 15 - 18 * burst, 0.7 + burst * 0.75, 0.3 * (1 - burst), true);
+					star(22, -29, 17 * burst, t * 4, "#fff6c8", 4, 0.26);
+				}
+			});
+		},
 		group: ["DreamInMe_yzs_phaseUseBegin"],
 		subSkill: {
 			ban: {
@@ -4446,9 +4942,11 @@ const skills = {
 			}
 			if (event.cost_data.length >= 4) card.nature = event.cost_data[3]
 			await player.chooseUseTarget(card, true)
+				.set("oncard", (card, current) => current.playEffectOL(lib.skill.DreamInMe_yzs.RecastEffect))
 				.set("prompt", "梦我梦中")
 				.set("prompt2", `视为使用1张${(get.translation(card.nature) || '')}${get.translation(card.name)}`)
 			if (card.name == "mengliaoshibian_yzs" || get.tag({ name: card.name }, "damage")) {
+				if (!player.hasSkill("DreamInMe_yzs_ban")) player.playEffectOL(lib.skill.DreamInMe_yzs.BanEffect);
 				player.addTempSkill("DreamInMe_yzs_ban")
 			}
 		},

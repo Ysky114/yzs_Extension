@@ -236,7 +236,12 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 	lib.poptip.add({
 		id: "LoveStorm",
 		name: "【告白风暴】",
-		info: `场上角色回合开始时选择：①：进行${get.poptip("yzs_idol_gaobai")}；②：给予除其外角色1张手牌，然后令该角色进行${get.poptip("yzs_idol_gaobai")}。`,
+		info: `召引者令任意角色进行${get.poptip("yzs_idol_gaobai")}。<br>场上角色回合开始时选择：①：进行${get.poptip("yzs_idol_gaobai")}；②：给予除其外角色1张手牌，然后令该角色进行${get.poptip("yzs_idol_gaobai")}。`,
+	});
+	lib.poptip.add({
+		id: "chenyuStorm",
+		name: "【谶语风暴】",
+		info: `召引者本回合或下回合${get.poptip("RE_AP")}+2。<br>${get.poptip("shigu_yzs_buff")}角色回合开始时，召引者令其恢复或失去1点体力。`,
 	});
 	lib.poptip.add({
 		id: "jifengbaoxiang_yzs",
