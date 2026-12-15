@@ -315,8 +315,10 @@ const skills = {
 		trigger: {
 			player: "phaseAfter",
 		},
+		forced: true,
+		locked:false,
 		filter(event, player) {
-			return player.countMark("speedup_yzs") > 0;
+			return player.countMark("speedup_yzs") > 0&&!event.skill;
 		},
 		async content(event, trigger, player) {
 			const num = player.countMark("speedup_yzs")

@@ -214,6 +214,7 @@ const translates = {
 	yzs_TakabaFumihiko: `高羽史彦`,
 	yzs_Regulus:`雷古勒斯`,
 	yzs_Dio: `迪奥`,
+	yzs_Levi:`利威尔`,
 
     // 技能台词
 
@@ -1846,7 +1847,7 @@ const translates = {
 	Gravity_yzs: `重力`,
 	Gravity_yzs_info: `锁定技：每轮结束时，你执行额外回合。此回合内你使用牌无距离限制，且使用牌结算后可与其中1名目标角色交换座次。`,
 	Singularity_yzs: `奇点`,
-	Singularity_yzs_info: `觉醒技：每回合结束时，若你无手牌：
+	Singularity_yzs_info: `觉醒技：回合结束时，若你无手牌：
 	恢复全部体力、更换人物牌至${get.poptip({
 		id: "character_MadeInHeaven_EnricoPucci_yzs",
 		name: "神父·天堂制造",
@@ -2122,7 +2123,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_jingxilihe_info: `出牌阶段限1次：你选择1名其他角色，你获得2张${get.poptip("yzs_gift")}，然后其选择：①获得你1张手牌；②你视为对其使用【决斗】。然后你弃置因此获得的【礼物】。`,
 
 	yzs_kuxia: `苦夏`,
-	yzs_kuxia_info: `使命技：其他角色成为【杀】的目标时，若你不为目标或使用者，你可转移目标给你。若你未响应此【杀】，本技能本轮失效。<br>失败：有角色死亡后：你获得${get.poptip("yzs_baiguiyexing")}。`,
+	yzs_kuxia_info: `使命技：其他角色成为【杀】的目标时，若你不为目标或使用者，你可转移目标给你并摸1张牌。若你未响应此【杀】，本技能本轮失效。<br>失败：有角色死亡后：你获得${get.poptip("yzs_baiguiyexing")}。`,
 	yzs_baiguiyexing: `百鬼夜行`,
 	yzs_baiguiyexing_info: `限定技：出牌阶段，你可选择1名其他角色。由其开始，你对每名其他角色依次执行流程：你与其需对对方使用1张牌，否则弃置1张牌。你两项均不能执行时，终止本流程。`,
 
@@ -2160,6 +2161,11 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	若为你首次因此命中其，你先增加1点体力上限并刷新${get.poptip("yzs_TheWorld")}。`,
 	yzs_EvilKing: `恶之帝王`,
 	yzs_EvilKing_info: `主公技：每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
+
+	yzs_xuanren: `旋刃`,
+	yzs_xuanren_info: `你可将【杀】当【闪】使用或打出并摸1张牌，然后你重铸1张牌或交换上述牌名。`,
+	yzs_litijidong: `立体机动`,
+	yzs_litijidong_info:`你于回合内/外使用基本牌结算后，你可刷新出【杀】数/弃置上家1张牌并与其交换座次。若不为转化牌，本技能本回合失效。`,
 };
 
 export default translates;

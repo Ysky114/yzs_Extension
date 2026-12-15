@@ -4072,6 +4072,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			if (!use.yzs_kuxia.some(record => record.player === player)) {
 				use.yzs_kuxia.push({ player, responded: false });
 			}
+			await player.draw();
 		},
 		getResponseRecord(event, player) {
 			if (event.player !== player || !event.respondTo) return;
@@ -5921,6 +5922,419 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			let targets = game.filterPlayer();
 			await Promise.all(targets.map((target) => target.draw()));*/
 		},
+	},
+	//利威尔
+	yzs_xuanren: {
+		DodgeEffect: player => lib.skill.yzs_xuanren.playBlades(player, false, []),
+		StrikeEffect: (player, ...targets) => lib.skill.yzs_xuanren.playBlades(player, true, targets),
+		playBlades(player, attack, targets) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, targets, attack ? 1040 : 910, ({ ctx, ends, tau, ease, glow, star }, t) => {
+				const travel = attack ? ease((t - 0.12) / 0.36) : 0;
+				const tint = attack ? "#ffa341" : "#5bffd0";
+				// 双刃沿倾斜的两条弧线掠过。闪时贴身回旋，杀时整道旋风扑向目标。
+				for (const { x, y } of ends.length ? ends : [{ x: 0, y: 0 }]) {
+					ctx.save();
+					ctx.translate(x * travel, y * travel - Math.sin(travel * Math.PI) * 40);
+					const radius = 42 + 40 * ease(t / 0.19) + (attack ? 18 : 34) * ease((t - 0.6) / 0.4);
+					for (let i = 0; i < 2; i++) {
+						ctx.save();
+						ctx.rotate(i ? 0.65 : -0.65);
+						ctx.scale(1.15, attack ? 0.54 : 0.72);
+						ctx.rotate((i ? -1 : 1) * (t * 1.65 + 0.08) * tau + i * Math.PI);
+						const r = radius + i * 7;
+						const steel = ctx.createLinearGradient(-r, 0, r, 0);
+						steel.addColorStop(0, "#2f567000");
+						steel.addColorStop(0.46, "#7d9ca8ba");
+						steel.addColorStop(0.84, "#faffff");
+						steel.addColorStop(1, tint);
+						ctx.beginPath();
+						ctx.arc(0, 0, r, -3.13, 0);
+						ctx.bezierCurveTo(r * 0.48, -r * 1.08, -r * 0.56, -r * 1.32, -r, 0);
+						ctx.fillStyle = steel;
+						ctx.fill();
+						for (let j = 0; j < 4; j++) {
+							ctx.beginPath();
+							ctx.arc(0, 0, r + [0, 6, -22, 13][j], -2.8 + j * 0.44, -0.12 * j);
+							ctx.lineWidth = j ? 1.2 : 2.6;
+							ctx.strokeStyle = ["#ffffff", tint, "#a8e9ffb0", "#f4fbff96"][j];
+							ctx.stroke();
+						}
+						glow(r, 0, 29, tint);
+						star(r, 0, 15, 0, "#ffffff", 4, 0.14);
+						ctx.restore();
+					}
+					const cut = ease((t - 0.39) / 0.17);
+					if (attack && cut > 0) {
+						glow(0, 0, 85 * cut, "#ff6422c9");
+						for (const side of [-1, 1]) {
+							ctx.save();
+							ctx.rotate(0.82 * side);
+							ctx.scale(ease((t - (side > 0 ? 0.48 : 0.39)) / 0.13), 1 - ease((t - 0.64) / 0.35));
+							ctx.beginPath();
+							ctx.moveTo(-110, 0);
+							ctx.lineTo(9, -5);
+							ctx.lineTo(112, 0);
+							ctx.lineTo(-8, 5);
+							ctx.closePath();
+							ctx.strokeStyle = "#ff9847";
+							ctx.lineWidth = 2;
+							ctx.stroke();
+							ctx.fillStyle = "#fffdea";
+							ctx.fill();
+							ctx.restore();
+						}
+					}
+					for (let j = 0; j < 26; j++) {
+						const u = (t * 1.65 + j * 0.381) % 1, d = 14 + u * 114;
+						ctx.save();
+						ctx.rotate(j * 2.4 + t * 2);
+						ctx.translate(d, 0);
+						ctx.rotate(attack ? 0.12 : -1.04);
+						ctx.fillStyle = j % 3 ? tint : "#f4feff";
+						ctx.globalAlpha *= Math.sin(u * Math.PI);
+						ctx.fillRect(0, 0, 4 + j % 10, j % 4 ? 1.5 : 3);
+						ctx.restore();
+					}
+					ctx.restore();
+				}
+			});
+		},
+		locked: false,
+		// 只有交换牌名才翻面，重铸后仍保持原方向。
+		zhuanhuanji(player, skill) {
+			const attack = player.storage[skill] = !player.storage[skill];
+			player.markSkill(skill, true);
+			game.broadcastAll((current, flipped) => {
+				lib.skill.yzs_xuanren.setPortrait(current, flipped);
+			}, player, attack);
+			if (!_status.connectMode) return;
+			const key = "yzs_xuanren_" + player.playerid;
+			if (!attack) delete _status.postReconnect[key];
+			else {
+				// 重连回调执行后，引擎才会创建各玩家节点。
+				_status.postReconnect[key] = [id => {
+					setTimeout(() => {
+						const current = lib.playerOL?.[id];
+						if (!current) return;
+						current.storage.yzs_xuanren = true;
+						current.markSkill("yzs_xuanren", null, null, true);
+						const icon = current.marks.yzs_xuanren?.firstChild;
+						if (icon && !(icon.reversed % 360)) current.$changeZhuanhuanji("yzs_xuanren");
+						lib.skill.yzs_xuanren.setPortrait(current, true);
+					}, 0);
+				}, player.playerid];
+			}
+		},
+		setPortrait(player, attack) {
+			const deputy = player.name2 === "yzs_Levi";
+			if (!deputy && player.name1 !== "yzs_Levi" && player.name !== "yzs_Levi") return;
+			const avatar = deputy ? player.node.avatar2 : player.node.avatar;
+			if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/" + (attack ? "yzs_Levi2.png" : "yzs_Levi.png"));
+		},
+		onremove(player) {
+			delete _status.postReconnect["yzs_xuanren_" + player.playerid];
+			game.broadcastAll(current => {
+				if (current.storage.yzs_xuanren) lib.skill.yzs_xuanren.setPortrait(current, false);
+				delete current.storage.yzs_xuanren;
+			}, player);
+		},
+		group: ["yzs_xuanren_shan", "yzs_xuanren_sha"],
+		subSkill: {
+			shan: {
+				enable: ["chooseToUse", "chooseToRespond"],
+				position: "hs",
+				filterCard: { name: "sha" },
+				viewAs: { name: "shan" },
+				viewAsFilter(player) {
+					return !player.storage.yzs_xuanren && player.countCards("hs", "sha") > 0;
+				},
+				prompt: "将一张【杀】（含属性杀）当【闪】使用或打出",
+				check(card) {
+					return Math.max(1, 9 - get.value(card));
+				},
+				ai: {
+					order: 4,
+					respondShan: true,
+					skillTagFilter(player) {
+						return lib.skill.yzs_xuanren_shan.viewAsFilter(player);
+					},
+				},
+			},
+			sha: {
+				enable: ["chooseToUse", "chooseToRespond"],
+				position: "hs",
+				filterCard: { name: "shan" },
+				// 仅提供普通杀，不继承底牌属性，也不标记为实体牌。
+				viewAs: { name: "sha" },
+				viewAsFilter(player) {
+					return !!player.storage.yzs_xuanren && player.countCards("hs", "shan") > 0;
+				},
+				prompt: "将一张【闪】当普通【杀】使用或打出",
+				check(card) {
+					const player = get.player();
+					if (get.event().type === "phase" && player.hp <= 2 && player.countCards("hs", "shan") === 1 &&
+						!player.countCards("hs", "sha") && !game.hasPlayer(target => target.hp === 1 &&
+							player.canUse({ name: "sha" }, target) && get.effect(target, { name: "sha" }, player, player) > 0)) return 0;
+					return Math.max(1, 9 - get.value(card, player));
+				},
+				ai: {
+					order() {
+						return get.order({ name: "sha" }) + 0.3;
+					},
+					respondSha: true,
+					skillTagFilter(player) {
+						return lib.skill.yzs_xuanren_sha.viewAsFilter(player);
+					},
+				},
+			},
+		},
+		trigger: { player: ["useCard", "respond"] },
+		forced: true,
+		popup: false,
+		filter(event) {
+			return event.skill === "yzs_xuanren_shan" || event.skill === "yzs_xuanren_sha";
+		},
+		recastScore(card, player) {
+			const name = get.name(card, player);
+			const sha = player.countCards("hs", "sha"), shan = player.countCards("hs", "shan");
+			const attack = !!player.storage.yzs_xuanren;
+			if (name === "tao" || (name === "shan" && shan === 1) || (!attack && name === "sha" && sha === 1)) return -10;
+			// 没有正收益的重铸目标时，AI 取消选牌并切换方向。
+			if (attack && sha && !shan) return 0;
+			if (!attack && shan && (shan > 1 || player.hp > 2) && (player.isPhaseUsing() || !sha) &&
+				player.hasValueTarget({ name: "sha" })) return 0;
+			return 5.5 - get.value(card, player);
+		},
+		async content(event, trigger, player) {
+			const skill = lib.skill.yzs_xuanren;
+			const attack = trigger.skill === "yzs_xuanren_sha";
+			player.playEffectOL(attack ? skill.StrikeEffect : skill.DodgeEffect, ...(trigger.targets || []));
+			await player.draw();
+			if (!player.isIn() || !player.hasSkill("yzs_xuanren")) return;
+			if (player.hasCard(card => player.canRecast(card), "he")) {
+				const result = await player.chooseCard("he", 1, false, "旋刃：选择一张牌重铸，或点取消交换牌名", (card, current) => current.canRecast(card))
+					.set("prompt2", "交换后可将" + (player.storage.yzs_xuanren ? "【杀】当【闪】" : "【闪】当普通【杀】") + "使用或打出")
+					.set("ai", card => lib.skill.yzs_xuanren.recastScore(card, get.player()))
+					.forResult();
+				if (result.bool && result.cards?.length) {
+					await player.recast(result.cards);
+					return;
+				}
+			}
+			player.changeZhuanhuanji("yzs_xuanren");
+			game.log(player, "交换了", "#g【旋刃】", "的牌名");
+		},
+		mark: true,
+		marktext: "☯",
+		intro: {
+			content(storage, player) {
+				let str = storage ? `你可将【闪】当普通【杀】使用或打出` : `你可将【杀】（含属性杀）当【闪】使用或打出`;
+				str += `并摸1张牌，然后你重铸1张牌或交换上述牌名。`
+				return str;
+			},
+		},
+	},
+	yzs_litijidong: {
+		ReloadEffect: player => lib.skill.yzs_litijidong.playReload(player),
+		GrappleEffect: (player, target) => lib.skill.yzs_litijidong.playGrapple(player, target),
+		// 局部坐标向右是前进方向。两侧短促喷出高亮气芯，外层白雾展开后消散。
+		drawJets({ ctx, glow, ease }, t) {
+			if (t <= 0 || t >= 1) return;
+			const power = ease(t / 0.14) * ease((1 - t) / 0.38);
+			for (const side of [-1, 1]) {
+				ctx.save();
+				ctx.translate(-19, side * 39);
+				ctx.rotate(-0.32 * side);
+				const length = (86 + 9 * Math.sin(t * 57)) * power;
+				for (let j = 0; j < 22; j++) {
+					const u = (2.7 * t + 0.618 * j) % 1;
+					const y = (Math.sin(3.8 * j) * 19 + Math.cos(j + t * 9) * 8) * u;
+					glow(-u * 125 * power, y, (8 + u * 22) * power, j % 3 ? "#ffffff64" : "#ffffff48");
+				}
+				const jet = ctx.createLinearGradient(0, 0, -length, 0);
+				jet.addColorStop(0, "#ffffff");
+				jet.addColorStop(0.42, "#ffffffe0");
+				jet.addColorStop(1, "#ffffff00");
+				ctx.fillStyle = jet;
+				ctx.beginPath();
+				ctx.moveTo(0, -4);
+				ctx.lineTo(-length, -18);
+				ctx.lineTo(-length * 0.63, 0);
+				ctx.lineTo(-length, 18);
+				ctx.lineTo(0, 4);
+				ctx.fill();
+				glow(0, 0, power * 29, "#ffffff");
+				ctx.restore();
+			}
+		},
+		playReload(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1070, (fx, t) => {
+				const { ctx, tau, ease, glow, ring } = fx;
+				ctx.save();
+				ctx.rotate(-tau / 4);
+				lib.skill.yzs_litijidong.drawJets(fx, t);
+				ctx.restore();
+				// 刻度依次点亮，两枚追逐的银色箭头扣合，表示出杀次数刷新。
+				const turn = ease(t / 0.74);
+				const r = 91 - 24 * turn + 22 * ease((t - 0.77) / 0.23);
+				ring(0, 0, r + 8, "#bdfae99a");
+				for (let i = 0; i < 32; i++) {
+					ctx.save();
+					ctx.rotate(tau * (i / 32 - 0.25));
+					ctx.fillStyle = i / 32 < turn ? "#dffff1" : "#a2b7c98a";
+					ctx.fillRect(r + 9, -1.3, i % 4 ? 4 : 10, 2.6);
+					ctx.restore();
+				}
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.rotate(tau * (turn + side / 4) + 0.32);
+					ctx.beginPath();
+					ctx.arc(0, 0, r, -2.62, -0.12);
+					ctx.lineTo(r + 11, -11);
+					ctx.lineTo(r - 2, 10);
+					ctx.lineTo(r - 15, -11);
+					ctx.arc(0, 0, r - 6, -0.12, -2.62, true);
+					ctx.closePath();
+					ctx.fillStyle = "#42d7b4";
+					ctx.strokeStyle = "#ebffff";
+					ctx.lineWidth = 2;
+					ctx.fill();
+					ctx.stroke();
+					glow(r, 0, 32, "#89ffda");
+					ctx.restore();
+				}
+			});
+		},
+		playGrapple(player, target) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [target], 1100, (fx, t) => {
+				const { ctx, ends, ease, glow, ring, star } = fx;
+				if (!ends.length) return;
+				const { x, y } = ends[0], distance = Math.hypot(x, y);
+				const reach = ease(t / 0.22), pull = ease((t - 0.25) / 0.42);
+				const tip = Math.max(32, distance - 36) * reach;
+				ctx.rotate(Math.atan2(y, x));
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(1, side);
+					ctx.globalAlpha *= 1 - ease((t - 0.55) / 0.18);
+					// 钢索先弯曲，咬合后绷紧、收回。每端按本地座位计算方向和长度。
+					const start = tip * pull, bend = 40 * Math.sin(reach * Math.PI);
+					ctx.beginPath();
+					ctx.moveTo(start, 29);
+					ctx.quadraticCurveTo((start + tip) / 2, 30 + bend, tip, 36);
+					ctx.lineWidth = 4.5;
+					ctx.strokeStyle = "#10212b";
+					ctx.stroke();
+					ctx.lineWidth = 1.8;
+					ctx.strokeStyle = "#dcf9ff";
+					ctx.stroke();
+					ctx.translate(tip, 36);
+					const lock = ease((t - 0.2) / 0.08);
+					ctx.rotate(0.44 - lock * 0.64);
+					ctx.beginPath();
+					ctx.moveTo(-18, -3);
+					ctx.lineTo(9, -5);
+					ctx.lineTo(19, 0);
+					ctx.lineTo(8, 14);
+					ctx.lineTo(-4, 15);
+					ctx.lineTo(7, 4);
+					ctx.lineTo(-18, 3);
+					ctx.closePath();
+					ctx.lineWidth = 2;
+					ctx.strokeStyle = "#132e42";
+					ctx.fillStyle = "#ddf4ff";
+					ctx.fill();
+					ctx.stroke();
+					ring(0, 0, 3.6, "#456671", 2);
+					if (lock > 0) {
+						const hit = ease((t - 0.2) / 0.34);
+						ctx.globalAlpha *= 1 - hit;
+						glow(12, 0, 42, "#ffaf3c");
+						star(12, 0, 26 * lock, 0.36, "#fff5c9", 4, 0.21);
+						ring(12, 0, 32 * hit, "#ffedb2", 2);
+						for (let i = 0; i < 9; i++) {
+							ctx.rotate(2.4);
+							ctx.fillStyle = i % 2 ? "#ffe9ad" : "#ffac41";
+							ctx.fillRect((32 + i * 4) * hit, 0, 13, 2);
+						}
+					}
+					ctx.restore();
+				}
+				ctx.translate(distance * pull, 0);
+				lib.skill.yzs_litijidong.drawJets(fx, (t - 0.16) / 0.84);
+				for (let j = 0; j < 14; j++) {
+					const u = (t * 2 + j * 0.39) % 1;
+					ctx.fillStyle = j % 3 ? "#ffffff9e" : "#ffffff70";
+					ctx.fillRect(-u * 143, (j % 2 ? 1 : -1) * (48 + j * 2), -pull * 54 * (1 - u), 1.6);
+				}
+			});
+		},
+		trigger: { player: "useCardAfter" },
+		filter(event, player) {
+			if (player.getStat("card").sha == 0) return false;
+			if (get.type(event.card) !== "basic") return false;
+			if (player === _status.currentPhase) return true;
+			const target = player.getPrevious();
+			return !!target?.isIn() && target.countDiscardableCards(player, "he") > 0;
+		},
+		logTarget(event, player) {
+			if (player !== _status.currentPhase) return player.getPrevious();
+		},
+		prompt(event, player) {
+			if (player === _status.currentPhase) return "是否发动【立体机动】刷新出【杀】数？";
+			return "是否发动【立体机动】弃置上家" + get.translation(player.getPrevious()) + "一张牌并与其交换座次？";
+		},
+		prompt2(event, player) {
+			let text = get.is.convertedCard(event.card) ? "此牌为转化牌，本回合仍可发动。" : "发动后本技能本回合失效。";
+			if (player === _status.currentPhase) {
+				text = "当前计入次数的【杀】有" + player.countUsed("sha") + "张。" + text;
+			} else if (player.getPrevious() === _status.currentPhase) {
+				text += "上家正在进行回合，换位可能令你错过接下来的回合。";
+			}
+			return text;
+		},
+		check(event, player) {
+			if (player === _status.currentPhase) return player.countUsed("sha") > 0;
+			const target = player.getPrevious();
+			if (!target || target === _status.currentPhase) return false;
+			return get.effect(target, { name: "guohe_copy2" }, player, player) > 0;
+		},
+		async content(event, trigger, player) {
+			const skill = lib.skill.yzs_litijidong;
+			if (!get.is.convertedCard(trigger.card)) player.tempBanSkill("yzs_litijidong");
+			if (player === _status.currentPhase) {
+				player.getStat("card").sha = 0;
+				player.playEffectOL(skill.ReloadEffect);
+				game.log(player, "刷新了出【杀】数");
+				return;
+			}
+			const target = event.targets[0];
+			const result = await player.discardPlayerCard(target, "he", 1, true).forResult();
+			if (!result.bool || !player.isIn() || !target.isIn()) return;
+			// 先在各客户端记录换位前的两个坐标，钩爪抵达后再交换座次。
+			player.playEffectOL(skill.GrappleEffect, target);
+			await game.delay(0, 260);
+			game.broadcastAll((current, previous) => game.swapSeat(current, previous), player, target);
+		},
+		group: ["yzs_litijidong_effect"],
+		subSkill: {
+			effect: {
+				forced: true,
+				popup: false,
+				priority: 23,
+				trigger: {
+					player: "phaseBegin",
+				},
+				filter(event, player) {
+					return get.translation(player) == "利威尔";
+				},
+				async content(event, trigger, player) {
+					player.addTempBackGroundOL("/extension/一中杀/image/background/yzs_litijidong_effect.jpg")
+				},
+				sub: true,
+				sourceSkill: "yzs_litijidong",
+			},
+		}
 	},
 }
 export default skills;

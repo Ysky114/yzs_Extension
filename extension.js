@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.6.10";
+const EXTENSION_VERSION = "0.99.7";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -69,7 +69,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					"DimensionWitch_yzs", "LegolaShuang_yzs", "LiTong_yzs", "VanXiongYong_yzs", "Tanya_yzs", "SCP096_yzs", "FushiguroToji_yzs",
 					"Guanjun_yzs", "SukunaShinmyoumaru_yzs", "Akyuu_yzs", "Youmu_yzs", "Byakuren_yzs", "Reimu_yzs", "hunziKing_yzs",
 					"Mokou_yzs", "Reisen_yzs", "Getian_yzs", "KaalaBaauna_yzs", "YouBeier_yzs", "Fern_yzs", "Linie_yzs", "Innocent_xiangzi_yzs",
-					 "Reg_yzs", "Irumyuui_yzs", "yzs_JoGo", "SCP079_yzs", "DaZuo_yzs", "RatTiger_yzs", "yzs_DanHeng", "Frisk_yzs",
+					"Reg_yzs", "Irumyuui_yzs", "yzs_JoGo", "SCP079_yzs", "DaZuo_yzs", "RatTiger_yzs", "yzs_DanHeng", "Frisk_yzs","yzs_Levi",
 					"yzs_Reimu", "yzs_ThreeBirds", "Macht_yzs", "Aura_yzs", "Remilia_Scarlet_yzs", "yzs_Elysia", "yzs_Remilia_Scarlet",
 				];
 				//精品 S
@@ -667,7 +667,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 						"yzs_GetoSuguru",
 						"yzs_TakabaFumihiko",
 						"yzs_Regulus",
-						"yzs_Dio"
+						"yzs_Dio",
+						"yzs_Levi"
 					]
 				},
 				{

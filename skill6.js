@@ -2683,6 +2683,145 @@ const skills = {
 		},
 	},
 	Singularity_yzs: {
+		// 重连回调先于玩家节点重建，只同步开场时间，不依赖觉醒者或本地座次。
+		DaylightEffect: function (startedAt) {
+			lib.skill.Singularity_yzs?.startDaylight?.(startedAt);
+		},
+		startDaylight(startedAt) {
+			const arena = ui.arena, field = ui.window;
+			if (_status.over || !arena?.isConnected || !field?.isConnected || !field.animate) return;
+			const previous = _status.yzsHeavenLight;
+			if (previous?.arena === arena && previous.sky.isConnected && previous.style.isConnected) return;
+			previous?.dispose();
+
+			// 样式随 clearArena 一起移除，光照层覆盖完整游戏窗口，不拦截操作。
+			const style = document.createElement("style");
+			style.textContent = `
+.yzs-mih-light, .yzs-mih-light > i { position:absolute; inset:0; display:block; pointer-events:none; transition:none; }
+.yzs-mih-light { z-index:2; overflow:hidden; }
+.yzs-mih-light > .mih-night {
+	background:radial-gradient(ellipse at 70% 15%, #234477 0%, #0c183e 45%, #050720 100%);
+}
+.yzs-mih-light > .mih-stars {
+	background-image:radial-gradient(1.4px 1.4px at 23% 13%, #fffce0, transparent),
+		radial-gradient(1.8px 1.8px at 82% 34%, #9adaff, transparent),
+		radial-gradient(1px 1px at 50% 73%, #c7d4ff, transparent);
+	background-size:143px 167px, 251px 221px, 113px 101px;
+	mask-image:linear-gradient(black, transparent 78%);
+}
+.yzs-mih-light > .mih-day { background:linear-gradient(to bottom,#fffbe4,#ffe6a3 65%,#ffbf72); }
+.yzs-mih-light > .mih-sun {
+	background:radial-gradient(ellipse 50% 50% at center,#fffbc4 0%,#ffbf65 24%,#ed682b66 66%,transparent 100%);
+}`;
+			const sky = document.createElement("div");
+			sky.className = "yzs-mih-light";
+			sky.setAttribute("aria-hidden", "true");
+			arena.appendChild(style);
+			field.appendChild(sky);
+			const tracks = new Map();
+			const cycle = 3000;
+			const initialRate = cycle / 13600, rampDuration = 18000;
+			const light = (name, frames) => {
+				const node = document.createElement("i");
+				node.className = name;
+				sky.appendChild(node);
+				tracks.set(node, node.animate(frames, { duration: cycle, iterations: Infinity }));
+			};
+			// 同一周期的四个时刻依次为黎明、正午、黄昏、午夜。
+			light("mih-night", [
+				{ opacity: 0.12 }, { opacity: 0, offset: 0.14 }, { opacity: 0, offset: 0.4 },
+				{ opacity: 0.15, offset: 0.5 }, { opacity: 0.46, offset: 0.68 },
+				{ opacity: 0.46, offset: 0.82 }, { opacity: 0.12 },
+			]);
+			light("mih-stars", [
+				{ opacity: 0 }, { opacity: 0, offset: 0.53 }, { opacity: 0.76, offset: 0.75 }, { opacity: 0 },
+			]);
+			light("mih-day", [
+				{ opacity: 0.04 }, { opacity: 0.15 }, { opacity: 0.04 }, { opacity: 0 }, { opacity: 0.04 },
+			]);
+			light("mih-sun", [
+				{ transform: "translate(-49%, 12%)", opacity: 0.34 },
+				{ transform: "translate(-27%, -8%)", opacity: 0.21, offset: 0.12 },
+				{ transform: "translate(0, -27%)", opacity: 0.16, offset: 0.25 },
+				{ transform: "translate(27%, -8%)", opacity: 0.23, offset: 0.38 },
+				{ transform: "translate(49%, 12%)", opacity: 0.38, offset: 0.5 },
+				{ transform: "translate(60%, 28%)", opacity: 0, offset: 0.61 },
+				{ transform: "translate(-60%, 28%)", opacity: 0, offset: 0.89 },
+				{ transform: "translate(-49%, 12%)", opacity: 0.34 },
+			]);
+			sky.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700 });
+			// 光源从左升、从右落。明暗交界扫过头像，外侧投影的方向与长度随之改变。
+			const shadowFrames = rotated => [
+				[18, 4, 0.71, "#ffc468cf"], [11, 8, 0.53, "#ffe29bb8"], [0, 6, 0.32, "#fffae1cf"],
+				[-11, 8, 0.55, "#ffdd89bf"], [-18, 4, 0.75, "#ff9955db"],
+				[-9, 5, 0.58, "#a2bdff80"], [0, 9, 0.50, "#a3d8ff88"], [9, 5, 0.6, "#adc5ff7a"],
+				[18, 4, 0.71, "#ffc468cf"],
+			].map(([x, y, alpha, rim]) => {
+				if (rotated) [x, y] = [-y, x];
+				return { boxShadow: `${x}px ${y}px 10px -2px rgba(7,5,23,${alpha}),
+					inset ${-2 * x}px ${-2 * y}px 22px -10px rgba(9,6,31,${alpha}),
+					inset ${0.8 * x}px ${0.8 * y}px 13px -6px ${rim}` };
+			});
+			const normal = shadowFrames(false), linked = shadowFrames(true);
+			const start = performance.now() - Math.max(0, Date.now() - startedAt);
+			let timer;
+			const onOver = () => dispose(true);
+			function dispose(defer = false) {
+				clearInterval(timer);
+				for (const animation of tracks.values()) animation.cancel();
+				tracks.clear();
+				sky.remove();
+				style.remove();
+				window.removeEventListener("pagehide", onOver);
+				if (_status.yzsHeavenLight?.sky === sky) {
+					delete _status.yzsHeavenLight;
+					delete _status.postReconnect.yzsHeavenLight;
+				}
+				// 结算时引擎正按下标遍历 onover，延后移除以免跳过下一项。
+				const removeHook = () => {
+					const i = lib.onover.indexOf(onOver);
+					if (i >= 0) lib.onover.splice(i, 1);
+				};
+				if (defer) setTimeout(removeHook, 0);
+				else removeHook();
+			}
+			function sync() {
+				// 联机客机结束游戏时会提前返回，未必执行 onover。
+				if (_status.over || ui.arena !== arena || !arena.isConnected || !style.isConnected || !sky.isConnected) {
+					dispose();
+					return;
+				}
+				const avatars = new Set(arena.querySelectorAll(".player:not(.unseen) > .avatar:not(.hidden), .player:not(.unseen2) > .avatar2:not(.hidden)"));
+				for (const [node, animation] of tracks) {
+					if (node.parentNode === sky) continue;
+					const turned = node.parentNode?.classList.contains("linked");
+					if (avatars.has(node) && animation.yzsLinked === turned && animation.playState !== "idle") continue;
+					animation.cancel();
+					tracks.delete(node);
+				}
+				for (const avatar of avatars) {
+					if (tracks.has(avatar)) continue;
+					const turned = avatar.parentNode.classList.contains("linked");
+					// 叠加阴影而非替换已有的选中光效；不触碰头像背景、翻面、透明度或变换。
+					const animation = avatar.animate(turned ? linked : normal, { duration: cycle, iterations: Infinity, composite: "add" });
+					animation.yzsLinked = turned;
+					tracks.set(avatar, animation);
+				}
+				// 前 18 秒从每轮 13.6 秒加速到 3 秒。用加速段的平均速率计算进度，供重连和新入场头像同步。
+				const elapsed = performance.now() - start, ramp = Math.min(elapsed, rampDuration);
+				const speed = initialRate + (1 - initialRate) * (ramp / rampDuration);
+				const phase = (initialRate + speed) * ramp / 2 + (elapsed - ramp);
+				for (const animation of tracks.values()) {
+					if (animation.playbackRate !== speed) animation.playbackRate = speed;
+					if (Math.abs(animation.currentTime - phase) > 80) animation.currentTime = phase;
+				}
+			}
+			_status.yzsHeavenLight = { arena, style, sky, dispose };
+			lib.onover.push(onOver);
+			window.addEventListener("pagehide", onOver, { once: true });
+			timer = setInterval(sync, 400);
+			sync();
+		},
 		group: ["Singularity_yzs_start"],
 		subSkill: {
 			draw: {
@@ -2727,7 +2866,7 @@ const skills = {
 		forced: true,
 		priority: 2,
 		trigger: {
-			global: "phaseAfter"
+			player: "phaseAfter"
 		},
 		filter(event, player) {
 			return player.countCards("h")==0&& !player.awakenedSkills.includes("Singularity_yzs")
@@ -2780,6 +2919,11 @@ const skills = {
 	//		player.addSkill("Singularity_yzs_draw");
 			const name = player.name2 == "CMoon_EnricoPucci_yzs" ? player.name2 : player.name1;
 			await player.reinitCharacter(name, 'MadeInHeaven_EnricoPucci_yzs');
+			if (name === "CMoon_EnricoPucci_yzs" && [player.name1, player.name2].includes("MadeInHeaven_EnricoPucci_yzs") && !_status.over) {
+				const effect = _status.postReconnect.yzsHeavenLight ?? [lib.skill.Singularity_yzs.DaylightEffect, Date.now()];
+				game.broadcastAll(...effect);
+				_status.postReconnect.yzsHeavenLight = effect;
+			}
 			const phase = player.insertPhase("Singularity_yzs");
 			// 额定回合参与正常轮次判断，不保留额外回合的 skill 标识。
 			delete phase.skill;

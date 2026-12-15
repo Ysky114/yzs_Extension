@@ -2090,6 +2090,116 @@ const skills = {
 		},
 	},
 	sanbubisha_yzs: {
+		WineEffect: player => lib.skill.sanbubisha_yzs.playCup?.(player),
+		StrikeEffect: (player, ...targets) => lib.skill.sanbubisha_yzs.playSteps?.(player, targets),
+		playCup(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1420, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const lift = ease(t / 0.29), pour = ease((t - 0.19) / 0.52);
+				ctx.translate(0, 64 * (1 - lift) - 9 * t);
+				ctx.scale(lift, lift);
+				glow(0, 0, 113, "#ff8005b8");
+				// 酒浪从杯沿涌起，三枚金星随酒气绕杯。
+				for (let i = 0; i < 3; i++) {
+					const a = (i / 3 + t) * tau;
+					const x = Math.cos(a) * 80, y = -14 + Math.sin(a) * 57;
+					glow(x, y, 25, "#ffb928");
+					star(x, y, 12, a, "#fff2a3");
+				}
+				ctx.rotate(-0.19 + 0.13 * Math.sin(t * tau));
+				ctx.fillStyle = "#931525";
+				ctx.strokeStyle = "#ffdf85";
+				ctx.lineWidth = 2.5;
+				ctx.beginPath();
+				ctx.moveTo(-11, 15);
+				ctx.lineTo(-19, 38);
+				ctx.quadraticCurveTo(0, 44, 19, 38);
+				ctx.lineTo(11, 15);
+				ctx.fill();
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(-61, -17);
+				ctx.bezierCurveTo(-39, 42, 39, 42, 61, -17);
+				ctx.closePath();
+				ctx.fillStyle = "#db2432";
+				ctx.fill();
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.ellipse(0, -17, 61, 16, 0, 0, tau);
+				ctx.fillStyle = "#761520";
+				ctx.fill();
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.ellipse(0, -15, 54, 12, 0, 0, tau);
+				ctx.fillStyle = "#ff9e39";
+				ctx.fill();
+				ring(0, -15, 45 - 18 * pour, "#ffefb2", 2, 7);
+				star(0, 9, 15, -tau / 4, "#fff5ac");
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(side, 1);
+					const high = Math.sin(pour * Math.PI) * (side === 1 ? 43 : 31);
+					ctx.beginPath();
+					ctx.moveTo(5, -13);
+					ctx.quadraticCurveTo(31, -14, 48, -17 - high);
+					ctx.quadraticCurveTo(62, -35 - high, 77, -6 - high);
+					ctx.quadraticCurveTo(57, -25 - high, 50, -21);
+					ctx.quadraticCurveTo(43, -5, 5, -13);
+					ctx.fillStyle = "#fff0a7e0";
+					ctx.fill();
+					for (let j = 0; j < 10; j++) {
+						const u = (t * 1.6 + j * 0.21) % 1, x = 30 + j * 3 + u * 34;
+						const y = -18 - high - (28 + j * 3) * 4 * u * (1 - u);
+						ctx.beginPath();
+						ctx.ellipse(x, y, 2.1, 4, u * 3, 0, tau);
+						ctx.fill();
+					}
+					ctx.restore();
+				}
+			});
+		},
+		playSteps(player, targets) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, targets, 1480, ({ ctx, ends, tau, ease, glow, ring, star }, t) => {
+				// 三步依次沿出牌方向踏落；第三步在各目标处同时震开。
+				for (const { x, y } of ends.length ? ends : [{ x: 0, y: 0 }]) {
+					const length = Math.hypot(x, y) || 1;
+					for (let i = 0; i < 3; i++) {
+						const v = t - i * 0.155;
+						if (v <= 0) continue;
+						const land = ease(v / 0.105), shock = ease((v - 0.06) / 0.32), last = i === 2;
+						const u = (i + 1) / 3, sway = last ? 0 : i ? -23 : 23;
+						ctx.save();
+						ctx.translate(x * u - y / length * sway, y * u + x / length * sway - 35 * (1 - land));
+						ctx.globalAlpha *= land * (last ? 1 : 1 - ease((v - 0.15) / 0.23));
+						ctx.scale(last ? 1 : 0.54, last ? 1 : 0.54);
+						glow(0, 0, 97, "#ff4c09ce");
+						if (last) {
+							for (let j = 0; j < 12; j++) {
+								ctx.rotate(tau / 12);
+								const reach = (j % 2 ? 124 : 94) * shock;
+								ctx.beginPath();
+								ctx.moveTo(0, 0);
+								ctx.lineTo(-10, -reach * 0.61);
+								ctx.lineTo(1, -reach * 0.52);
+								ctx.lineTo(3, -reach);
+								ctx.lineTo(11, -reach * 0.39);
+								ctx.fillStyle = j % 2 ? "#ff4825" : "#ffe789";
+								ctx.fill();
+								star(0, -reach, 7 * shock, t, "#fff9bd", 4, 0.23);
+							}
+						}
+						ring(0, 0, 48 + 56 * shock, "#ffefad", 5 - 4 * shock, 13 + 42 * shock);
+						star(0, 0, 65, -tau / 4, "#ffca4f", 5, 0.6);
+						star(0, 0, 57, -tau / 4, "#ac142b", 5, 0.6);
+						ctx.textAlign = "center";
+						ctx.textBaseline = "middle";
+						ctx.fillStyle = "#fff6d1";
+						ctx.font = "bold 46px SimSun, serif";
+						ctx.fillText("壹贰叁"[i], 0, 2);
+						ctx.restore();
+					}
+				}
+			});
+		},
 		group: ["sanbubisha_yzs_sha", "sanbubisha_yzs_start"],
 		subSkill: {
 			start: {
@@ -2121,6 +2231,7 @@ const skills = {
 				},
 				async content(event, trigger, player) {
 					player.setMark("sanbubisha_yzs", 3, false)
+					player.playEffectOL(lib.skill.sanbubisha_yzs.StrikeEffect, ...(trigger.targets || []));
 					await player.draw(3);
 					trigger.directHit.addArray(game.filterPlayer())
 				}
@@ -2151,6 +2262,9 @@ const skills = {
 		precontent() {
 			player.removeMark("sanbubisha_yzs", 1, false);
 			player.logSkill("sanbubisha_yzs");
+		},
+		onuse(result, player) {
+			if (result.card?.name === "jiu") player.playEffectOL(lib.skill.sanbubisha_yzs.WineEffect);
 		},
 		ai: {
 			basic: {
@@ -2287,6 +2401,97 @@ const skills = {
 		},
 	},
 	guiqikuanglan_yzs: {
+		AwakenEffect: player => lib.skill.guiqikuanglan_yzs.playOni?.(player),
+		playOni(player) {
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, [], 1860, ({ ctx, tau, ease, glow, ring, star }, t) => {
+				const gather = ease(t / 0.3), burst = ease((t - 0.28) / 0.4);
+				const gold = "#ffda77", ivory = "#fff2c5", ink = "#3e0c28";
+				// 八枚火印收束后化成鬼气，断开的锁链向两侧迸出。
+				glow(0, 0, 147 * gather, "#ff3012e8");
+				for (let i = 0; i < 8; i++) {
+					ctx.save();
+					ctx.rotate((i + 0.5) * tau / 8 + 1.34 * (1 - gather));
+					const reach = 109 - 83 * gather + (78 + i % 2 * 14) * burst;
+					const sway = 13 * Math.sin(17 * t + i);
+					ctx.beginPath();
+					ctx.moveTo(-21, -13);
+					ctx.quadraticCurveTo(-34, -62, sway, -reach);
+					ctx.quadraticCurveTo(-2, -64, 21, -28);
+					ctx.fillStyle = "#fa3a0cbb";
+					ctx.fill();
+					glow(0, -reach, 26, "#ff9e21");
+					star(0, -reach, 15 - 7 * burst, t * 4, gold);
+					star(0, -reach, 7, t * 4, ivory);
+					ctx.restore();
+				}
+				ctx.save();
+				ctx.globalAlpha *= 1 - ease((t - 0.39) / 0.47);
+				for (let i = 0; i < 32; i++) {
+					ctx.rotate(tau / 32);
+					const r = 73 + burst * (31 + i % 5 * 9), h = i % 2 ? 2 : 5;
+					ring(0, -r, 10, ink, 6, h);
+					ring(0, -r, 10, gold, 2, h);
+				}
+				ctx.restore();
+				const open = ease((t - 0.19) / 0.23);
+				if (!open) return;
+				ctx.scale(open, open);
+				ctx.translate(0, 8 - 4 * Math.sin(t * tau * 2));
+				ctx.fillStyle = "#b4192b";
+				ctx.strokeStyle = gold;
+				ctx.lineWidth = 3;
+				ctx.beginPath();
+				ctx.moveTo(0, -47);
+				for (const side of [-1, 1]) {
+					ctx.quadraticCurveTo(43 * side, -46, 52 * side, -17);
+					ctx.lineTo(46 * side, 20);
+					ctx.lineTo(19 * side, 52);
+					ctx.lineTo(0, 58);
+					if (side === -1) ctx.moveTo(0, -47);
+				}
+				ctx.fill();
+				ctx.stroke();
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(side, 1);
+					ctx.beginPath();
+					ctx.moveTo(4, 6);
+					ctx.lineTo(49, -31);
+					ctx.quadraticCurveTo(48, 13, 4, 6);
+					ctx.fillStyle = ink;
+					ctx.fill();
+					ctx.beginPath();
+					ctx.moveTo(11, 3);
+					ctx.lineTo(39, -14);
+					ctx.quadraticCurveTo(33, 8, 11, 3);
+					ctx.fillStyle = ivory;
+					ctx.fill();
+					ctx.beginPath();
+					ctx.moveTo(13, 38);
+					ctx.quadraticCurveTo(30, 29, 30, 13);
+					ctx.quadraticCurveTo(34, 31, 26, 41);
+					ctx.fill();
+					ctx.restore();
+				}
+				ctx.beginPath();
+				ctx.moveTo(-11, -36);
+				ctx.lineTo(0, -97);
+				ctx.lineTo(11, -36);
+				ctx.fillStyle = gold;
+				ctx.fill();
+				ctx.beginPath();
+				ctx.moveTo(0, -91);
+				ctx.lineTo(0, -36);
+				ctx.lineTo(11, -36);
+				ctx.fillStyle = "#ff6926";
+				ctx.fill();
+				star(0, -25, 17, -tau / 4, gold);
+				ctx.fillStyle = ivory;
+				ctx.font = "bold 26px Georgia, serif";
+				ctx.textAlign = "center";
+				ctx.fillText("+1", 0, 34);
+			});
+		},
 		subSkill: {
 			buff: {
 				charlotte: true,
@@ -2320,6 +2525,7 @@ const skills = {
 		},
 		async content(event, trigger, player) {
 			player.awakenSkill(event.name);
+			player.playEffectOL(lib.skill.guiqikuanglan_yzs.AwakenEffect);
 			player.unmarkSkill("guiqikuanglan_yzs")
 			player.addSkill("guiqikuanglan_yzs_buff")
 		}
