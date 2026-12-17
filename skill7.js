@@ -6000,7 +6000,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			});
 		},
 		locked: false,
-		// 只有交换牌名才翻面，重铸后仍保持原方向。
+		// 只有交换牌名才翻面，弃牌后仍保持原方向。
 		zhuanhuanji(player, skill) {
 			const attack = player.storage[skill] = !player.storage[skill];
 			player.markSkill(skill, true);
@@ -6041,6 +6041,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		group: ["yzs_xuanren_shan", "yzs_xuanren_sha"],
 		subSkill: {
 			shan: {
+				audio: "ext:一中杀/audio/skill:4",
 				enable: ["chooseToUse", "chooseToRespond"],
 				position: "hs",
 				filterCard: { name: "sha" },
@@ -6061,6 +6062,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				},
 			},
 			sha: {
+				audio: "ext:一中杀/audio/skill:3",
 				enable: ["chooseToUse", "chooseToRespond"],
 				position: "hs",
 				filterCard: { name: "shan" },
@@ -6094,32 +6096,29 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		filter(event) {
 			return event.skill === "yzs_xuanren_shan" || event.skill === "yzs_xuanren_sha";
 		},
-		recastScore(card, player) {
+		discardScore(card, player) {
 			const name = get.name(card, player);
 			const sha = player.countCards("hs", "sha"), shan = player.countCards("hs", "shan");
 			const attack = !!player.storage.yzs_xuanren;
 			if (name === "tao" || (name === "shan" && shan === 1) || (!attack && name === "sha" && sha === 1)) return -10;
-			// 没有正收益的重铸目标时，AI 取消选牌并切换方向。
-			if (attack && sha && !shan) return 0;
-			if (!attack && shan && (shan > 1 || player.hp > 2) && (player.isPhaseUsing() || !sha) &&
-				player.hasValueTarget({ name: "sha" })) return 0;
-			return 5.5 - get.value(card, player);
+			// 交换牌名可以多留一张牌，只有当前方向更有用时才考虑弃牌。
+			const keep = attack ? shan > 0 && player.isPhaseUsing() && player.hasValueTarget({ name: "sha" }) : sha > 0 && !shan;
+			return keep ? 5.5 - get.value(card, player) : 0;
 		},
 		async content(event, trigger, player) {
 			const skill = lib.skill.yzs_xuanren;
 			const attack = trigger.skill === "yzs_xuanren_sha";
 			player.playEffectOL(attack ? skill.StrikeEffect : skill.DodgeEffect, ...(trigger.targets || []));
-			await player.draw();
+			await player.draw(2);
 			if (!player.isIn() || !player.hasSkill("yzs_xuanren")) return;
-			if (player.hasCard(card => player.canRecast(card), "he")) {
-				const result = await player.chooseCard("he", 1, false, "旋刃：选择一张牌重铸，或点取消交换牌名", (card, current) => current.canRecast(card))
+			if (player.hasCard(card => lib.filter.cardDiscardable(card, player, "yzs_xuanren"), "h")) {
+				const result = await player.chooseToDiscard("h", 1, function (card) {
+					return get.type(card) == 'basic';
+				},false, "旋刃：弃置一张基本牌，或点取消交换牌名")
 					.set("prompt2", "交换后可将" + (player.storage.yzs_xuanren ? "【杀】当【闪】" : "【闪】当普通【杀】") + "使用或打出")
-					.set("ai", card => lib.skill.yzs_xuanren.recastScore(card, get.player()))
+					.set("ai", card => lib.skill.yzs_xuanren.discardScore(card, get.player()))
 					.forResult();
-				if (result.bool && result.cards?.length) {
-					await player.recast(result.cards);
-					return;
-				}
+				if (result.bool) return;
 			}
 			player.changeZhuanhuanji("yzs_xuanren");
 			game.log(player, "交换了", "#g【旋刃】", "的牌名");
@@ -6129,7 +6128,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		intro: {
 			content(storage, player) {
 				let str = storage ? `你可将【闪】当普通【杀】使用或打出` : `你可将【杀】（含属性杀）当【闪】使用或打出`;
-				str += `并摸1张牌，然后你重铸1张牌或交换上述牌名。`
+				str += `并摸2张牌，然后你弃置1张基本牌或交换上述牌名。`;
 				return str;
 			},
 		},
@@ -6269,13 +6268,26 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				}
 			});
 		},
-		trigger: { player: "useCardAfter" },
+		audio: "ext:一中杀/audio/skill:1",
+		trigger: { player: ["useCardAfter", "respondAfter"] },
+		nobracket:true,
 		filter(event, player) {
-			if (player.getStat("card").sha == 0) return false;
 			if (get.type(event.card) !== "basic") return false;
-			if (player === _status.currentPhase) return true;
+			if (player === _status.currentPhase) {
+				return player.countUsed("sha") != 0
+			}
 			const target = player.getPrevious();
 			return !!target?.isIn() && target.countDiscardableCards(player, "he") > 0;
+		},
+		risksSkippingTurn(player, previous = player.getPrevious()) {
+			// 单挑时上下家是同一人，交换座次不改变行动顺序。
+			return previous === _status.currentPhase && previous !== player.getNext();
+		},
+		frequent(event, player) {
+			const current = _status.currentPhase;
+			// filter 已限定基本牌。回合内使用或打出转化牌都可无损刷新。
+			if (current === player) return get.is.convertedCard(event.card);
+			return !!current && !lib.skill.yzs_litijidong.risksSkippingTurn(player);
 		},
 		logTarget(event, player) {
 			if (player !== _status.currentPhase) return player.getPrevious();
@@ -6288,7 +6300,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			let text = get.is.convertedCard(event.card) ? "此牌为转化牌，本回合仍可发动。" : "发动后本技能本回合失效。";
 			if (player === _status.currentPhase) {
 				text = "当前计入次数的【杀】有" + player.countUsed("sha") + "张。" + text;
-			} else if (player.getPrevious() === _status.currentPhase) {
+			} else if (lib.skill.yzs_litijidong.risksSkippingTurn(player)) {
 				text += "上家正在进行回合，换位可能令你错过接下来的回合。";
 			}
 			return text;
@@ -6296,7 +6308,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		check(event, player) {
 			if (player === _status.currentPhase) return player.countUsed("sha") > 0;
 			const target = player.getPrevious();
-			if (!target || target === _status.currentPhase) return false;
+			if (!target || lib.skill.yzs_litijidong.risksSkippingTurn(player, target)) return false;
 			return get.effect(target, { name: "guohe_copy2" }, player, player) > 0;
 		},
 		async content(event, trigger, player) {
@@ -6306,15 +6318,37 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				player.getStat("card").sha = 0;
 				player.playEffectOL(skill.ReloadEffect);
 				game.log(player, "刷新了出【杀】数");
-				return;
+			} else {
+				const target = event.targets[0];
+				// 先在各客户端记录换位前的两个坐标，钩爪抵达后再交换座次。
+				player.playEffectOL(skill.GrappleEffect, target);
+				await game.delay(0, 260);
+				game.broadcastAll((current, previous) => game.swapSeat(current, previous), player, target);
+				await player.discardPlayerCard(target, "he", 1, true)
 			}
-			const target = event.targets[0];
-			const result = await player.discardPlayerCard(target, "he", 1, true).forResult();
-			if (!result.bool || !player.isIn() || !target.isIn()) return;
-			// 先在各客户端记录换位前的两个坐标，钩爪抵达后再交换座次。
-			player.playEffectOL(skill.GrappleEffect, target);
-			await game.delay(0, 260);
-			game.broadcastAll((current, previous) => game.swapSeat(current, previous), player, target);
+			if (!get.is.convertedCard(trigger.card)) {
+				let result = await player.chooseTarget(`你可转换${get.poptip("yzs_xuanren")}`)
+					.set("filterTarget", (card, player, target) => {
+						return target == _status.event.player;
+					})
+					.set("ai", target => {
+						let player = get.player();
+						let storage = player.storage.yzs_xuanren;
+						if (storage) {
+							if (player.countCards("h", { name: "sha" }) && _status.currentPhase != player) return 4;
+							return 0;
+						} else {
+							if (player.countCards("h", { name: "shan" }) && _status.currentPhase == player) return 4;
+							return 0;
+						}
+					})
+					.forResult();
+				if (result?.bool) {
+					player.changeZhuanhuanji("yzs_xuanren");
+					game.trySkillAudio(player.storage.yzs_xuanren ? "yzs_xuanren_shan" :"yzs_xuanren_sha")
+					game.log(player, "交换了", "#g【旋刃】", "的牌名");
+				}
+			}
 		},
 		group: ["yzs_litijidong_effect"],
 		subSkill: {
@@ -6326,10 +6360,21 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					player: "phaseBegin",
 				},
 				filter(event, player) {
-					return get.translation(player) == "利威尔";
+					return get.translation(player) == "利威尔" && _status.tempMusic != `ext:一中杀/audio/The Reluctant Heroes.mp3`;
 				},
 				async content(event, trigger, player) {
-					player.addTempBackGroundOL("/extension/一中杀/image/background/yzs_litijidong_effect.jpg")
+					game.broadcastAll(function (current) {
+						_status.tempMusic = `ext:一中杀/audio/The Reluctant Heroes.mp3`;
+						game.yzs_playBackgroundMusic();
+
+						game.yzs_setMusicBackground("/extension/一中杀/image/background/yzs_litijidong_effect.jpg");
+
+						game.yzs_onBackgroundMusicEnd(() => {
+							delete _status.tempMusic;
+							game.yzs_playBackgroundMusic();
+
+						}, { once: true });
+					}, player);
 				},
 				sub: true,
 				sourceSkill: "yzs_litijidong",

@@ -1944,11 +1944,12 @@ const characters = {
 
 	yzs_Levi: {
 		sex: "male",
-		group: "qun",
+		group: "wu",
 		hp: 4,
 		skills: ["yzs_xuanren", "yzs_litijidong"],
 		names: "利威尔",
 		img: "extension/一中杀/image/yzs_Levi.png",
+		BGM: "The Reluctant Heroes",
 	},
 };
 

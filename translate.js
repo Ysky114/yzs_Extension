@@ -2163,9 +2163,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_EvilKing_info: `主公技：每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
 
 	yzs_xuanren: `旋刃`,
-	yzs_xuanren_info: `你可将【杀】当【闪】使用或打出并摸1张牌，然后你重铸1张牌或交换上述牌名。`,
+	yzs_xuanren_info: `你可将【杀】当【闪】使用或打出并摸2张牌，然后你弃置1张基本牌或交换上述牌名。`,
 	yzs_litijidong: `立体机动`,
-	yzs_litijidong_info:`你于回合内/外使用基本牌结算后，你可刷新出【杀】数/弃置上家1张牌并与其交换座次。若不为转化牌，本技能本回合失效。`,
+	yzs_litijidong_info: `你于回合内/外使用或打出基本牌结算后，你可刷新出【杀】数/与上家交换座次并弃置其1张牌。若不为转化牌，本技能本回合失效，然后你可转换${get.poptip("yzs_xuanren")}。`,
 };
 
 export default translates;
