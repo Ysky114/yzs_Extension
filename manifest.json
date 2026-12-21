@@ -1,6 +1,6 @@
 {
-  "version": "0.99.7.1",
-  "update": "0.99.7.1",
+  "version": "0.99.7.2",
+  "update": "0.99.7.2",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -755,9 +755,9 @@
     "audio/霹靂.mp3": "f3fe69877b0d87b0977a0cdea1c3206a1982c599",
     "card.js": "5829a8abe09953bdcc6532943c165adf565d4df5",
     "character.js": "2805aafbe3d206cdeaed030f04d7668690184593",
-    "dynamicTranslate.js": "03ee39d4e4072c66a671c3367cb7484e8099ab52",
+    "dynamicTranslate.js": "e19d27f2a269e1903c638c558c882b7939ce4463",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "8db66c002017de5eb34c382247d2c9a35b8c067b",
+    "extension.js": "6af502d81bbe8d4d972c0e3527c917c592f07c05",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
     "func/records.js": "9b71c27b014015b0319ebbc57fd6d514380b7b40",
@@ -1178,15 +1178,15 @@
     "info.json": "3ff39878a4eced961f4b20a11c2de8651ea5c8b2",
     "LICENSE": "8624bcdae55baeef00cd11d5dfcfa60f68710a02",
     "README.md": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
-    "skill.js": "0e2e2b71022a5576904a0b7ff7b2d17d810d5bcc",
+    "skill.js": "142d8ff15bd5389a74127909108a51864010ce45",
     "skill1.js": "87917bf10174be3ca80fbe070bd828ede2ccc9fe",
     "skill2.js": "d951767b0639ca442a3c379c9ef718db8e6a180f",
     "skill3.js": "a283d7ed24e280c8a1895a25e09a805266d58f1f",
     "skill4.js": "16da3fa8cb405fe4ca3f1c22a30e5d64c12d14b3",
     "skill5.js": "3ab141b4d50b7cc8017a715a08ce4068a263824e",
     "skill6.js": "d51bb9f4b53526960438a4d5ae8977fe3e20d177",
-    "skill7.js": "4379e05fa778d4d8bc76501f9c2f621c63f9a5ae",
-    "translate.js": "ecd64c0a4d266e27fc48b64887780448a1642b77",
+    "skill7.js": "68d589ffd09bf5664bc4a66072db4e4df09d6fda",
+    "translate.js": "c8d7fa3f926b3bfba151f5cdd953f60658b205b2",
     "update.js": "be50e83284bedd6bd563691225f59c09867e3955"
   }
 }

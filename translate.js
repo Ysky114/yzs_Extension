@@ -221,9 +221,9 @@ const translates = {
 	// 技能
 
 	speedup_yzs: "加速",
-	speedup_yzs_info: "你的额定回合结束后，你连续执行X个额外回合。你的额定回合开始时，令X+1。（X初始为0）",
+	speedup_yzs_info: "锁定技：你的回合开始时，令当前游戏轮数+1。",
 	create_newworld_yzs: "创新世",
-	create_newworld_yzs_info: "你的手牌上限和攻击范围+Y(游戏轮次数)。",
+	create_newworld_yzs_info: "锁定技：你的摸牌数、出【杀】数、手牌上限为当前轮数。",
 
 	wangzhan_yzs: "妄斩",
 	wangzhan_yzs_info: "出牌阶段限1次：你调整手牌数至5-X，然后可对1名距离1的角色造成X点伤害。（X为本局你不因此造成或受到的最大伤害值-1，至少为0）",
@@ -2163,9 +2163,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_EvilKing_info: `主公技：每名角色限1次：其他角色需要使用【酒】时，可给予你1张【杀】，然后视为使用【酒】。`,
 
 	yzs_xuanren: `旋刃`,
-	yzs_xuanren_info: `你可将【杀】当【闪】使用或打出并摸2张牌，然后你弃置1张基本牌或交换上述牌名。`,
+	yzs_xuanren_info: `转换技：你可将【杀】当做【闪】、【闪】当做普通【杀】使用或打出。若转化牌名为【①闪②杀】，你摸2张牌，然后你可弃1张基本牌以转换本技能。`,
 	yzs_litijidong: `立体机动`,
-	yzs_litijidong_info: `你于回合内/外使用或打出基本牌结算后，你可刷新出【杀】数/与上家交换座次并弃置其1张牌。若不为转化牌，本技能本回合失效，然后你可转换${get.poptip("yzs_xuanren")}。`,
+	yzs_litijidong_info: `你于回合内/外使用或打出牌结算后，你可刷新出【杀】数/与上家交换座次并弃置其1张牌。若不为转化牌，本技能本回合失效，然后你可转换${get.poptip("yzs_xuanren")}。`,
 };
 
 export default translates;

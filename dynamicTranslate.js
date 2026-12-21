@@ -1,8 +1,9 @@
 import { lib, game, ui, get, ai, _status } from "../../noname.js";
 const dynamicTranslates = {
 	yzs_xuanren(player) {
-		let str = player.storage.yzs_xuanren ? `你可将【闪】当【杀】使用或打出` :`你可将【杀】当【闪】使用或打出`;
-		str +=`并摸2张牌，然后你弃置1张基本牌或交换上述牌名。`
+		let str = `转换技：你可将【杀】当做【闪】、【闪】当做普通【杀】使用或打出。若转化牌名为`;
+		str += player.storage.yzs_xuanren ? `【杀】` :`【闪】`;
+		str +=`，你摸2张牌，然后你可弃1张基本牌以转换本技能。`
 		return str;
 	},
 	yzs_SpeartheGungnir(player) {

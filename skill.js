@@ -291,54 +291,47 @@ const skills = {
 	},
 	//普奇神父·天堂制造
 	"speedup_yzs": {
-		group: ["speedup_yzs_Begin"],
-		priority:-322,
-		subSkill: {
-			Begin: {
-				popup: false,
-				direct: true,
-				trigger: {
-					player: "phaseBegin",
-				},
-				filter: function (event, player) {
-					return !event.skill
-				},
-				content: function () {
-					player.addMark("speedup_yzs",1,false)
-				},
-				sub: true,
-				sourceSkill: "speedup_yzs",
-				"_priority": 0,
-			},
-		},
+		priority:322,
 		audio: "ext:一中杀/audio/skill:2",
 		trigger: {
-			player: "phaseAfter",
+			player: "phaseBegin",
 		},
 		forced: true,
-		locked:false,
 		filter(event, player) {
-			return player.countMark("speedup_yzs") > 0&&!event.skill;
+			return true;
 		},
 		async content(event, trigger, player) {
-			const num = player.countMark("speedup_yzs")
-			for (let i = 0; i < num; i++) {
-				player.insertPhase().skill = "speedup_yzs";
-			}
+			game.broadcastAll(() => {
+				game.roundNumber++;
+			})
 		},
-		"_priority": 0,
 	},
 	"create_newworld_yzs": {
 		nobracket: true,
+		locked: true,
+		priority: 3,
 		mod: {
-			attackRange(player, num) {
-				return num + game.roundNumber;
+			cardUsable: function (card, player, num) {
+				if (card.name == 'sha') return num + game.roundNumber - 1;
 			},
-			maxHandcard(player, num) {
-				return num + game.roundNumber;
+			maxHandcardBase(player, _num) {
+				return game.roundNumber;
 			},
 		},
-		"_priority": 0,
+		trigger: {
+			player: "phaseDrawBegin2",
+		},
+		direct: true,
+		popup: true,
+		filter(event, player) {
+			return !event.numFixed && game.roundNumber > 0;
+		},
+		async content(event, trigger, player) {
+			trigger.num += game.roundNumber - 2;
+		},
+		ai: {
+			threaten: 1.3,
+		},
 	},
 	//尤贝尔
 	"wangzhan_yzs": {

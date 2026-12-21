@@ -6000,20 +6000,27 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			});
 		},
 		locked: false,
-		// 只有交换牌名才翻面，弃牌后仍保持原方向。
+		// 与动态描述一致：false 为①闪，true 为②杀。状态只决定哪种转化能摸牌。
+		init(player) {
+			player.storage.yzs_xuanren ??= false;
+		},
+		drawName(player) {
+			return player.storage.yzs_xuanren ? "sha" : "shan";
+		},
 		zhuanhuanji(player, skill) {
 			const attack = player.storage[skill] = !player.storage[skill];
 			player.markSkill(skill, true);
 			game.broadcastAll((current, flipped) => {
 				lib.skill.yzs_xuanren.setPortrait(current, flipped);
 			}, player, attack);
+			game.log(player, "将", "#g【旋刃】", "的摸牌条件切换为", attack ? "#y【杀】" : "#y【闪】");
 			if (!_status.connectMode) return;
 			const key = "yzs_xuanren_" + player.playerid;
 			if (!attack) delete _status.postReconnect[key];
 			else {
 				// 重连回调执行后，引擎才会创建各玩家节点。
 				_status.postReconnect[key] = [id => {
-					setTimeout(() => {
+					queueMicrotask(() => {
 						const current = lib.playerOL?.[id];
 						if (!current) return;
 						current.storage.yzs_xuanren = true;
@@ -6021,7 +6028,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						const icon = current.marks.yzs_xuanren?.firstChild;
 						if (icon && !(icon.reversed % 360)) current.$changeZhuanhuanji("yzs_xuanren");
 						lib.skill.yzs_xuanren.setPortrait(current, true);
-					}, 0);
+					});
 				}, player.playerid];
 			}
 		},
@@ -6047,7 +6054,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				filterCard: { name: "sha" },
 				viewAs: { name: "shan" },
 				viewAsFilter(player) {
-					return !player.storage.yzs_xuanren && player.countCards("hs", "sha") > 0;
+					return player.countCards("hs", "sha") > 0;
 				},
 				prompt: "将一张【杀】（含属性杀）当【闪】使用或打出",
 				check(card) {
@@ -6069,7 +6076,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				// 仅提供普通杀，不继承底牌属性，也不标记为实体牌。
 				viewAs: { name: "sha" },
 				viewAsFilter(player) {
-					return !!player.storage.yzs_xuanren && player.countCards("hs", "shan") > 0;
+					return player.countCards("hs", "shan") > 0;
 				},
 				prompt: "将一张【闪】当普通【杀】使用或打出",
 				check(card) {
@@ -6080,8 +6087,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					return Math.max(1, 9 - get.value(card, player));
 				},
 				ai: {
-					order() {
-						return get.order({ name: "sha" }) + 0.3;
+					order(item, player) {
+						return get.order({ name: "sha" }) + (player?.storage.yzs_xuanren ? 0.3 : -0.3);
 					},
 					respondSha: true,
 					skillTagFilter(player) {
@@ -6096,40 +6103,48 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		filter(event) {
 			return event.skill === "yzs_xuanren_shan" || event.skill === "yzs_xuanren_sha";
 		},
+		shouldSwitch(player) {
+			// 出牌阶段有机会用闪转杀时偏向②杀，否则留杀作闪时偏向①闪。
+			const canAttack = player.isPhaseUsing() && player.countCards("hs", "shan") > 0 && player.hasValueTarget({ name: "sha" });
+			if (lib.skill.yzs_xuanren.drawName(player) === "shan") return canAttack;
+			return !canAttack && player.countCards("hs", "sha") > 0;
+		},
 		discardScore(card, player) {
+			const skill = lib.skill.yzs_xuanren;
 			const name = get.name(card, player);
-			const sha = player.countCards("hs", "sha"), shan = player.countCards("hs", "shan");
-			const attack = !!player.storage.yzs_xuanren;
-			if (name === "tao" || (name === "shan" && shan === 1) || (!attack && name === "sha" && sha === 1)) return -10;
-			// 交换牌名可以多留一张牌，只有当前方向更有用时才考虑弃牌。
-			const keep = attack ? shan > 0 && player.isPhaseUsing() && player.hasValueTarget({ name: "sha" }) : sha > 0 && !shan;
-			return keep ? 5.5 - get.value(card, player) : 0;
+			if (name === "tao" || (name === "jiu" && player.hp <= 1)) return 0;
+			// 切回后，当前的生效牌名恰好是下一次转化所需的原料。
+			if ((name === "shan" || name === skill.drawName(player)) && player.countCards("hs", name) === 1) return 0;
+			return skill.shouldSwitch(player) ? 5.5 - get.value(card, player) : 0;
 		},
 		async content(event, trigger, player) {
 			const skill = lib.skill.yzs_xuanren;
-			const attack = trigger.skill === "yzs_xuanren_sha";
+			const attack = trigger.card.name === "sha";
+			const canDraw = trigger.card.name === skill.drawName(player);
 			player.playEffectOL(attack ? skill.StrikeEffect : skill.DodgeEffect, ...(trigger.targets || []));
+			// 先按发动前的状态判定摸牌。即使未命中，每次使用或打出也要转换一次。
+			player.changeZhuanhuanji("yzs_xuanren");
+			if (!canDraw) return;
 			await player.draw(2);
 			if (!player.isIn() || !player.hasSkill("yzs_xuanren")) return;
-			if (player.hasCard(card => lib.filter.cardDiscardable(card, player, "yzs_xuanren"), "h")) {
-				const result = await player.chooseToDiscard("h", 1, function (card) {
-					return get.type(card) == 'basic';
-				},false, "旋刃：弃置一张基本牌，或点取消交换牌名")
-					.set("prompt2", "交换后可将" + (player.storage.yzs_xuanren ? "【杀】当【闪】" : "【闪】当普通【杀】") + "使用或打出")
-					.set("ai", card => lib.skill.yzs_xuanren.discardScore(card, get.player()))
-					.forResult();
-				if (result.bool) return;
+			if (!player.hasCard(card => get.type(card) === "basic" && lib.filter.cardDiscardable(card, player, "yzs_xuanren"), "h")) return;
+			const result = await player.chooseToDiscard("h", 1, false, card => get.type(card) === "basic", "旋刃：是否弃置一张基本牌，再转换一次？")
+				.set("prompt2", skill.switchPrompt(player))
+				.set("ai", card => lib.skill.yzs_xuanren.discardScore(card, get.player()))
+				.forResult();
+			if (result.bool && result.cards?.length && player.isIn() && player.hasSkill("yzs_xuanren")) {
+				player.changeZhuanhuanji("yzs_xuanren");
 			}
-			player.changeZhuanhuanji("yzs_xuanren");
-			game.log(player, "交换了", "#g【旋刃】", "的牌名");
+		},
+		switchPrompt(player) {
+			const shan = lib.skill.yzs_xuanren.drawName(player) === "shan";
+			return shan ? "当前转成【闪】时摸牌，转换后改为【杀】。" : "当前转成【杀】时摸牌，转换后改为【闪】。";
 		},
 		mark: true,
 		marktext: "☯",
 		intro: {
-			content(storage, player) {
-				let str = storage ? `你可将【闪】当普通【杀】使用或打出` : `你可将【杀】（含属性杀）当【闪】使用或打出`;
-				str += `并摸2张牌，然后你弃置1张基本牌或交换上述牌名。`;
-				return str;
+			content(storage) {
+				return `当前转成【${storage ? "杀" : "闪"}】时摸2张牌，然后可弃置1张基本牌再转换一次。你可将【杀】（含属性杀）当【闪】、【闪】当普通【杀】使用或打出。每次转化后切换摸牌条件。`;
 			},
 		},
 	},
@@ -6272,12 +6287,12 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		trigger: { player: ["useCardAfter", "respondAfter"] },
 		nobracket:true,
 		filter(event, player) {
-			if (get.type(event.card) !== "basic") return false;
+		//	if (get.type(event.card) !== "basic") return false;
 			if (player === _status.currentPhase) {
-				return player.countUsed("sha") != 0
+				return true
 			}
 			const target = player.getPrevious();
-			return !!target?.isIn() && target.countDiscardableCards(player, "he") > 0;
+			return !!target?.isIn()
 		},
 		risksSkippingTurn(player, previous = player.getPrevious()) {
 			// 单挑时上下家是同一人，交换座次不改变行动顺序。
@@ -6286,7 +6301,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		frequent(event, player) {
 			const current = _status.currentPhase;
 			// filter 已限定基本牌。回合内使用或打出转化牌都可无损刷新。
-			if (current === player) return get.is.convertedCard(event.card);
+			if (current === player) {
+				return get.is.convertedCard(event.card);
+			}
 			return !!current && !lib.skill.yzs_litijidong.risksSkippingTurn(player);
 		},
 		logTarget(event, player) {
@@ -6313,7 +6330,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		async content(event, trigger, player) {
 			const skill = lib.skill.yzs_litijidong;
-			if (!get.is.convertedCard(trigger.card)) player.tempBanSkill("yzs_litijidong");
+			const converted = get.is.convertedCard(trigger.card);
+			if (!converted) player.tempBanSkill("yzs_litijidong");
 			if (player === _status.currentPhase) {
 				player.getStat("card").sha = 0;
 				player.playEffectOL(skill.ReloadEffect);
@@ -6324,29 +6342,17 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				player.playEffectOL(skill.GrappleEffect, target);
 				await game.delay(0, 260);
 				game.broadcastAll((current, previous) => game.swapSeat(current, previous), player, target);
-				await player.discardPlayerCard(target, "he", 1, true)
+				if (target.countDiscardableCards(player, "he") > 0)await player.discardPlayerCard(target, "he", 1, true)
 			}
-			if (!get.is.convertedCard(trigger.card)) {
-				let result = await player.chooseTarget(`你可转换${get.poptip("yzs_xuanren")}`)
-					.set("filterTarget", (card, player, target) => {
-						return target == _status.event.player;
-					})
-					.set("ai", target => {
-						let player = get.player();
-						let storage = player.storage.yzs_xuanren;
-						if (storage) {
-							if (player.countCards("h", { name: "sha" }) && _status.currentPhase != player) return 4;
-							return 0;
-						} else {
-							if (player.countCards("h", { name: "shan" }) && _status.currentPhase == player) return 4;
-							return 0;
-						}
-					})
+			if (!converted && player.isIn() && player.hasSkill("yzs_xuanren")) {
+				const result = await player.chooseTarget(`立体机动：你可选择自己转换${get.poptip("yzs_xuanren")}`)
+					.set("prompt2", lib.skill.yzs_xuanren.switchPrompt(player))
+					.set("filterTarget", (card, current, target) => target === current)
+					.set("ai", target => lib.skill.yzs_xuanren.shouldSwitch(target) ? 4 : 0)
 					.forResult();
 				if (result?.bool) {
 					player.changeZhuanhuanji("yzs_xuanren");
-					game.trySkillAudio(player.storage.yzs_xuanren ? "yzs_xuanren_shan" :"yzs_xuanren_sha")
-					game.log(player, "交换了", "#g【旋刃】", "的牌名");
+					game.trySkillAudio("yzs_xuanren_" + lib.skill.yzs_xuanren.drawName(player), player);
 				}
 			}
 		},
