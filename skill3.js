@@ -2309,7 +2309,7 @@ const skills = {
 						return current.inRange(current2) && lib.filter.targetEnabled(card, current, current2);
 					}))
 				},
-				prompt: "求助路过的勇者帮你讨伐魔物<br><br>出牌阶段限1次：你视为对辛美尔使用【借刀杀人】，若其因此造成伤害，其与你依次摸2张牌并弃1张牌，辛美尔记录你所弃牌的点数",
+				prompt: "求助路过的勇者帮你讨伐魔物<br><br>出牌阶段限1次：你视为对辛美尔使用【借刀杀人】，若其因此造成伤害，你摸2张牌",
 				filterCard(card, player) {
 					return false;
 				},
@@ -2342,26 +2342,6 @@ const skills = {
 				}
 			}
 		},
-		mark: true,
-		marktext: "征",
-		intro: {
-			markcount: "storage",
-			mark(dialog, content, player) {
-				const storage = player.getStorage("zhenglv_yzs").sort(function (a, b) {
-					return a - b;
-				});
-				if (storage.length) {
-					dialog.addText(`已记录的点数：`);
-					let str = ``;
-					for (let num of storage) {
-						str += num + ' ';
-					}
-					dialog.addText(str);
-				} else {
-					dialog.addText(`当前未有记录`);
-				}
-			},
-		},
 		priority: 8,
 		forced: true,
 		trigger: {
@@ -2377,26 +2357,69 @@ const skills = {
 			const evt = trigger.getParent(5);
 			const target = evt?.player
 			await target.draw(2);
-			let result = target.countCards("h" > 0) ? await target.chooseToGive(player,`你可正面向上给予${get.translation(player)}1张牌，其记录你给予牌的点数`,1,false,"h")
-				.set("hero", player)
-				.set("ai", card => {
-					const { player, hero } = get.event();
-					if (get.attitude(player, hero) <= 0) return 0;
-					return (hero.getStorage("zhenglv_yzs").includes(card.number) ? 3 : 6) - get.value(card, player);
-				}).forResult() : {bool:false}
-			let index = Math.ceil(Math.random() * 4)
+			let index = 4
 			let path = `ext:一中杀/audio/skill/zhenglv_yzs${index}.mp3`
 			game.broadcastAll((path) => {
 				game.yzs_playAudio(path);
 			}, path);
-			if (result?.bool && result.cards?.length) {
-				player.markAuto("zhenglv_yzs", result.cards[0].number)
-			}
 		}
 	},
 	zhuxiang_yzs: {
-		group: "zhuxiang_yzs_targeted",
+		group: ["zhuxiang_yzs_targeted","zhuxiang_yzs_sha"],
+		marktext: "铸",
+		intro: {
+			markcount: "storage",
+			mark(dialog, content, player) {
+				const storage = player.getStorage("zhuxiang_yzs").sort(function (a, b) {
+					return a - b;
+				});
+				if (storage.length) {
+					dialog.addText(`已记录的点数：`);
+					let str = ``;
+					for (let num of storage) {
+						str += num + ' ';
+					}
+					dialog.addText(str);
+				} else {
+					dialog.addText(`当前未有记录`);
+				}
+			},
+		},
 		subSkill: {
+			sha: {
+				locked: true,
+				priority: -42,
+				trigger: {
+					player:"useCard"
+				},
+				filter(event, player) {
+					return event.card.name == "sha" && player.countCards("h", card => player.canRecast(card, player));
+				},
+				async cost(event, trigger, player) {
+					event.result =
+						player.countCards("h") < 1
+							? { bool: false }
+						: await player
+							.chooseCard('h', "铸像", `你可重铸1张手牌，并记录此牌点数`)
+								.set("forced", false)
+								.set("ai", card => {
+									const player = get.event().player;
+									let v = 7 - get.value(card, player);
+									if (!player.storage.zhuxiang_yzs || !player.storage.zhuxiang_yzs.includes(get.number(card))) v += 4;
+									return v;
+								})
+								.forResult();
+				},
+				async content(event, trigger, player) {
+					let index = Math.ceil(Math.random() * 3)
+					let path = `ext:一中杀/audio/skill/zhenglv_yzs${index}.mp3`
+					game.broadcastAll((path) => {
+						game.yzs_playAudio(path);
+					}, path);
+					player.markAuto("zhuxiang_yzs", event.cards[0].number)
+					await player.recast(event.cards);
+				},
+			},
 			targeted: {
 				locked: true,
 				eternalSkill_yzs: true,
@@ -2408,8 +2431,8 @@ const skills = {
 				},
 				filter(event, player) {
 					if (event.card.name != "sha") return false;
-					if (!player.storage.zhenglv_yzs || !player.storage.zhenglv_yzs.length) return false;
-					return player.storage.zhenglv_yzs.includes(event.card.number);
+					if (!player.storage.zhuxiang_yzs || !player.storage.zhuxiang_yzs.length) return false;
+					return player.storage.zhuxiang_yzs.includes(event.card.number);
 				},
 				prompt2(event, player) {
 					return `你可令${get.translation(event.target)}摸1张牌，然后其可弃1张手牌以令此【杀】不可响应`
@@ -2440,8 +2463,8 @@ const skills = {
 		},
 		filter(event, player) {
 			if (event.card.name != "sha") return false;
-			if (!player.storage.zhenglv_yzs || !player.storage.zhenglv_yzs.length) return false;
-			return player.storage.zhenglv_yzs.includes(event.card.number);
+			if (!player.storage.zhuxiang_yzs || !player.storage.zhuxiang_yzs.length) return false;
+			return player.storage.zhuxiang_yzs.includes(event.card.number);
 		},
 		prompt2(event, player) {
 			return `你可令${get.translation(event.player)}摸1张牌，然后其可弃1张手牌以令此【杀】不可响应`

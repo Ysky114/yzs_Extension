@@ -5273,19 +5273,9 @@ const skills = {
 		}
 	},
 	shizhongyingfashu_yzs: {
-		getYing(count) {
-			var cards = [];
-			if (typeof count != "number") {
-				count = 1;
-			}
-			while (count--) {
-				let card = game.createCard("ying", "spade", Math.ceil(13 * Math.random()));
-				cards.push(card);
-			}
-			return cards;
-		},
+		// 保留旧式神名单供魔虚罗排除适应对象，十种影法术本身只转化【魔虚罗】。
 		cards: ["yuquan_yzs", "ye_yzs", "dashe_yzs", "hama_yzs", "manxiang_yzs", "tuotu_yzs", "guanniu_yzs", "yuanlu_yzs", "huzang_yzs", "moxuluo_yzs"],
-		group: ["shizhongyingfashu_yzs_start", "shizhongyingfashu_yzs_targeted", "shizhongyingfashu_yzs_use", "shizhongyingfashu_yzs_break","zuzhouzhiwang_yzs_summon"],
+		group: ["shizhongyingfashu_yzs_start", "shizhongyingfashu_yzs_targeted", "shizhongyingfashu_yzs_record", "zuzhouzhiwang_yzs_summon"],
 		subSkill: {
 			start: {
 			    firstDo:true,
@@ -5487,67 +5477,51 @@ const skills = {
 					player.update();
 				}
 			},
-			break: {
-				priority: 3,
+			record: {
+				// 只读取适应完成事件，摸牌、手牌上限和对角色的伤害成长不算牌名或技能。
 				trigger: {
-					player: "eventNeutralized",
-				},
-				filter(event, player) {
-					if (event.type != "card" && event.name != "_wuxie") {
-						return false;
-					}
-					return event.player == player && lib.skill.shizhongyingfashu_yzs.cards.includes(get.name(event.card));
+					global: ["hundunyutiaohe_yzsAfter", "hundunyutiaohe_yzs_skill1After", "hundunyutiaohe_yzs_skill2After",
+						"hundunyutiaohe_yzs_skill3After", "wuliangkongchu_yzs_skillAfter"],
 				},
 				forced: true,
 				popup: false,
+				filter(event, player) {
+					return event.yzsAdapted && event.player.storage.moxuluo_yzs_source === player;
+				},
 				async content(event, trigger, player) {
-					player.markAuto("shizhongyingfashu_yzs_break", get.name(trigger.card))
-					let names = lib.skill.shizhongyingfashu_yzs.cards.filter(card => card != "moxuluo_yzs" && !player.storage.shizhongyingfashu_yzs_break.includes(card));
-
-					var list = [];
-					for (var i = 0; i < names.length; i++) {
-						var name = names[i];
-						list.push(["式神", "", name]);
+					const record = { ...trigger.yzsAdapted };
+					if (record.skill) {
+						record.skill = lib.skill.hundunyutiaohe_yzs.getAdaptationKey(record.skill);
+						// 同一技能既可能指定魔虚罗又可能对其造成伤害，只在首次完成时询问。
+						const seen = player.initStorage("shizhongyingfashu_yzs_seen", []);
+						if (seen.includes(record.skill)) return;
+						seen.push(record.skill);
 					}
-
-					let str = `你可将${get.translation(trigger.card)}与其余式神牌融合强化`;
-					str += `<br>令目标牌获得效果：`;
-					str += lib.card[get.name(trigger.card)].shizhongyingfashu_yzs;
-					const result = await player.chooseButton([str, [list, "vcard"]])
-						.set("ai", button => {
-							const name = button.link[2], player = get.player();
-							const cost = lib.card[name].shizhongyingfashu_yzs_cost;
-							return (player.getStorage("manxiang_yzs").includes(name) ? 1 : 0) + 5 - cost + Math.max(0, player.getUseValue({ name })) / 4;
+					if (!player.hasCard(card => player.canRecast(card), "h")) return;
+					const expansion = lib.skill.shushikuozhang_yzs;
+					const label = expansion.describe(record);
+					const used = player.getStorage("shushikuozhang_yzs").map(item => item.number).sort((a, b) => a - b);
+					const result = await player.chooseCard("h", 1, (card, player) => player.canRecast(card),
+						`十种影法术：魔虚罗已适应${label}，是否重铸1张手牌？`)
+						.set("prompt2", `重铸未记录的2～10点手牌可记录该点数和${label}，并获得【术式扩张】。<br>已记录点数：${used.join("、") || "无"}`)
+						.set("ai", card => {
+							const player = get.player();
+							const number = get.number(card, player);
+							const valid = lib.skill.shushikuozhang_yzs.canRecord(player, number);
+							return (valid ? 12 : 4) - get.value(card, player);
 						})
 						.forResult();
-					if (result?.bool && result.links?.length) {
-						//	game.log(result.links[0][2])
-						lib.card[get.name(trigger.card)].shizhongyingfashu_yzs_effect(player, result.links[0][2]);
-					}
+					if (!result.bool) return;
+					// 手牌离开后点数修正可能消失。重复点数和字母牌仍可重铸。
+					record.number = get.number(result.cards[0], player);
+					await player.recast(result.cards);
+					if (!expansion.canRecord(player, record.number)) return;
+					if (!player.hasSkill("shushikuozhang_yzs", null, false)) player.addSkillLog("shushikuozhang_yzs");
+					player.markAuto("shushikuozhang_yzs", record);
+					player.syncStorage("shushikuozhang_yzs");
+					if (record.skill) expansion.listen(player, record.skill);
+					game.log(player, "记录了", `#y${record.number}点`, label);
 				},
-				mod: {
-					cardEnabled(card, player) {
-						if (player.storage.shizhongyingfashu_yzs_break?.includes(card.name)) return false;
-					},
-					cardSavable(card, player) {
-						if (player.storage.shizhongyingfashu_yzs_break?.includes(card.name)) return false;
-					}
-				},
-			},
-			use: {
-				priority: 12,
-				forced: true,
-				popup: false,
-				trigger: {
-					player: "useCard1"
-				},
-				filter(event, player) {
-					if (!event.cards?.length) return false;
-					return !lib.skill.shizhongyingfashu_yzs.cards.includes(get.name(event.card));
-				},
-				async content(event, trigger, player) {
-					await player.gain(lib.skill.shizhongyingfashu_yzs.getYing(), "gain2");
-				}
 			},
 			targeted: {
 				priority: -2,
@@ -5618,87 +5592,36 @@ const skills = {
 		},
 		nobracket: true,
 		locked: true,
-		hiddenCard(player, name) {
-			var list = lib.skill.shizhongyingfashu_yzs.cards.slice(0);
-			return list.includes(name) && player.countCards("h");
-		},
-		init: function (player, skill) {
+		init(player) {
 			player.addSkill("shizhongyingfashu_yzs_revive");
 		},
-		enable: ["chooseToUse"],
-		filter(event, player) {
-			if (event.responded || event.shizhongyingfashu_yzs) return false;
-			var list = lib.skill.shizhongyingfashu_yzs.cards.slice(0);
-			if (!list.length) {
-				return false;
-			}
-			if (!player.countCards("h")) {
-				return false;
-			}
-			for (var i of list) {
-				let cost = lib.card[i].shizhongyingfashu_yzs_cost;
-				if (player.countCards("h") < cost) continue;
-				if (event.filterCard(get.autoViewAs({ name: i, }, "unsure"), player, event)) {
-					return true;
-				}
-			}
-			return false;
+		enable: "chooseToUse",
+		position: "h",
+		selectCard: 1,
+		audio: "ext:一中杀/audio/skill:1",
+		viewAs: { name: "moxuluo_yzs", isCard: false },
+		prompt: "将一张点数为A的手牌当作【魔虚罗】使用",
+		filterCard(card, player) {
+			return get.number(card, player) === 1;
 		},
-		chooseButton: {
-			dialog(event, player) {
-				var list = lib.skill.shizhongyingfashu_yzs.cards.slice(0);
-				var list2 = [];
-				for (var i of list) {
-					var type = get.type2(i, false);
-					let cost = lib.card[i].shizhongyingfashu_yzs_cost;
-					if (player.countCards("h") < cost) continue;
-					if (event.filterCard(get.autoViewAs({ name: i, isCard: false, }, "unsure"), player, event)) {
-						list2.push([type, "", i]);
-					}
-				}
-				return ui.create.dialog("十种影法术", [list2, "vcard"]);
-			},
-			check(button) {
-				const player = get.player(), name = button.link[2];
-				let cost = lib.card[name].shizhongyingfashu_yzs_cost;
-				if (cost > 1 && player.getStorage("manxiang_yzs").includes(name)) cost--;
-				const materials = player.getCards("h").map(c => get.name(c, player) == "ying" ? 0 : Math.max(0, get.value(c, player)));
-				const spent = materials.sort((a, b) => a - b).slice(0, cost).reduce((sum, v) => sum + v, 0);
-				if (get.event().getParent().type != "phase") return 15 - cost - spent / 4;
-				const effect = player.getUseValue({ name, isCard: false }, null, true);
-				return effect - spent / 2;
-			},
-			backup(links, player) {
-				let name = links[0][2];
-				let cost = lib.card[name].shizhongyingfashu_yzs_cost;
-				if (player.getStorage("manxiang_yzs").includes(name) && cost > 1) cost--;
-				return {
-					audio: "ext:一中杀/audio/skill:1",
-					filterCard(card) {
-						return true
-					},
-					selectCard: cost,
-					position: "h",
-					check(card) {
-						const player = get.player();
-						return get.name(card, player) == "ying" ? 15 : 8 - get.value(card, player);
-					},
-					popname: true,
-					viewAs: {
-						name: links[0][2],
-						isCard: false,
-					},
-				};
-			},
-			prompt(links, player) {
-				let name = links[0][2];
-				let cost = lib.card[name].shizhongyingfashu_yzs_cost
-				return "将" + cost + "张手牌当做【" + get.translation(name) + "】使用";
-			},
+		viewAsFilter(player) {
+			return lib.card.moxuluo_yzs.enable(null, player) && player.hasCard(card => get.number(card, player) === 1, "h");
+		},
+		hiddenCard(player, name) {
+			return name === "moxuluo_yzs" && lib.skill.shizhongyingfashu_yzs.viewAsFilter(player);
+		},
+		check(card) {
+			const player = get.player();
+			return 12 - get.value(card, player);
 		},
 		ai: {
 			order: 5,
-			result: { player: 1 },
+			result: {
+				player(player) {
+					const summon = lib.card.moxuluo_yzs.getSummon(player);
+					return !summon ? 4 : summon.hp <= 2 ? 2 : 0;
+				},
+			},
 			viewHandcard: true,
 			skillTagFilter(player, tag, arg) {
 				if (player == arg) {
@@ -5710,6 +5633,79 @@ const skills = {
 				};
 				return false;
 			},
+		},
+	},
+	// 独立获得的技能和记录不依附于十种影法术，换为两面宿傩后继续生效。
+	shushikuozhang_yzs: {
+		locked: true,
+		fixed: true,
+		marktext: "扩",
+		intro: {
+			markcount(storage) {
+				return storage?.length || 0;
+			},
+			content(storage) {
+				return (storage || []).slice().sort((a, b) => a.number - b.number)
+					.map(item => `${item.number}点　${lib.skill.shushikuozhang_yzs.describe(item)}`).join("<br>");
+			},
+		},
+		describe(record) {
+			if (record.card) return `卡牌【${get.translation(record.card)}】`;
+			const skill = record.skill;
+			const name = skill === "yzs_wuxiaxian_wuxian_skill" ? "无下限" : lib.translate[skill] || get.translation(get.sourceSkillFor(skill));
+			return `技能【${name}】`;
+		},
+		canRecord(player, number) {
+			return Number.isInteger(number) && number >= 2 && number <= 10 &&
+				!player.getStorage("shushikuozhang_yzs").some(item => item.number === number);
+		},
+		listen(player, skill) {
+			// 与魔虚罗的适应一样，实际防具和视为装备的无下限共用一条记录。
+			const skills = skill === "yzs_wuxiaxian_wuxian_skill" ? [skill, "yzs_wuxiaxian_equip"] : [skill];
+			game.broadcastAll(function (player, skills) {
+				const triggers = lib.skill.shushikuozhang_yzs_block.trigger.global;
+				for (const name of skills) triggers.add(name + "Begin");
+				player.addSkillTrigger("shushikuozhang_yzs_block", false, true);
+			}, player, skills);
+		},
+		group: "shushikuozhang_yzs_block",
+		subSkill: {
+			block: {
+				trigger: { global: ["useSkillBegin", "useCardBegin", "respondBegin"] },
+				firstDo: true,
+				forced: true,
+				popup: false,
+				filter(event, player) {
+					if (!event.player || event.player === player || event.type === "card") return false;
+					const active = ["useSkill", "useCard", "respond"].includes(event.name);
+					const name = active ? event.skill : event.name;
+					if (!name || !lib.skill.hundunyutiaohe_yzs.isOwnCardEvent(event, player)) return false;
+					const skill = lib.skill.hundunyutiaohe_yzs.getAdaptationKey(name);
+					return player.getStorage("shushikuozhang_yzs").some(item => item.skill === skill);
+				},
+				async content(event, trigger, player) {
+					player.popup("术式扩张");
+					trigger.cancel();
+					// 被取消的转化牌不能让上层事件仍然判定为响应成功。
+					const parent = trigger.getParent();
+					if (["useSkill", "useCard", "respond"].includes(trigger.name) &&
+						["chooseToRespond", "chooseToUse"].includes(parent.name)) parent.result = { bool: false };
+				},
+			},
+		},
+		// 判断用牌者而非伤害来源，例如宿傩使用【决斗】也可能由对手造成伤害。
+		trigger: { global: "damageBegin1" },
+		priority: -10,
+		forced: true,
+		filter(event, player) {
+			if (!event.card || event.num <= 0 || !event.notLink()) return false;
+			const use = event.getParent("useCard", true);
+			if (use?.player !== player || use.card !== event.card) return false;
+			const name = get.name(use.card), number = get.number(use.card);
+			return player.getStorage("shushikuozhang_yzs").some(item => item.card === name || item.number === number);
+		},
+		async content(event, trigger, player) {
+			trigger.num *= 2;
 		},
 	},
 	fanzhuanshushi_yzs: {
@@ -6863,6 +6859,7 @@ const skills = {
 						game.trySkillAudio("hundunyutiaohe_yzs");
 						player.playEffectOL(lib.skill.hundunyutiaohe_yzs.Effect);
 						game.log(player, `适应了`, trigger.skill)
+						event.yzsAdapted = { skill: trigger.skill };
 					}
 				},
 			},
@@ -6909,6 +6906,7 @@ const skills = {
 						game.trySkillAudio("hundunyutiaohe_yzs");
 						player.playEffectOL(lib.skill.hundunyutiaohe_yzs.Effect);
 						game.log(player, "适应了", skill == "yzs_wuxiaxian_wuxian_skill" ? "#g【无下限】" : skill);
+						event.yzsAdapted = { skill };
 						if (skill == "yzs_wuxiaxian_wuxian_skill") {
 							for (const target of game.filterPlayer(cur => cur.hasSkill("zuzhouzhiwang_yzs"))) {
 								target.addSkill("wuxiaxianshushi_yzs_ban");
@@ -6931,21 +6929,21 @@ const skills = {
 					return lib.skill[evt.name] && lib.skill[evt.name].content;
 				},
 				async content(event, trigger, player) {
-					if (!player.storage.hundunyutiaohe_yzs_skill3) player.storage.hundunyutiaohe_yzs_skill3 = {};
-					if (!player.storage.hundunyutiaohe_yzs_skill3[trigger.skill]) player.storage.hundunyutiaohe_yzs_skill3[trigger.skill] = 0;
-					if (player.storage.hundunyutiaohe_yzs_skill3[trigger.skill] >= 2) {
-						if (player.storage.hundunyutiaohe_yzs_skill3[trigger.skill] == 2) {
+					// 伤害、失去体力等事件本身通常没有 skill，和 filter 一样取直接来源技能。
+					const skill = trigger.getParent().name;
+					const counts = player.storage.hundunyutiaohe_yzs_skill3 ??= {};
+					const count = counts[skill] || 0;
+					if (count >= 2) {
+						if (count == 2) {
 							player.playEffectOL(lib.skill.hundunyutiaohe_yzs.Effect);
 							game.trySkillAudio("hundunyutiaohe_yzs");
 						}
 						player.popup("适应");
 						trigger.cancel();
 					}
-					player.storage.hundunyutiaohe_yzs_skill3[trigger.skill]++;
-					if (player.storage.hundunyutiaohe_yzs_skill3[trigger.skill] == 1) {
-						if (Math.random() > 0.7) player.storage.hundunyutiaohe_yzs_skill3[trigger.skill]++;
-					}
-					player.markSkill("hundunyutiaohe_yzs_skill3")
+					counts[skill] = count === 0 && Math.random() > 0.7 ? 2 : count + 1;
+					if (counts[skill] === 2) event.yzsAdapted = { skill };
+					player.markSkill("hundunyutiaohe_yzs_skill3");
 				}
 			},
 			skill4: {
@@ -6999,6 +6997,7 @@ const skills = {
 				player.popup("适应");
 				game.trySkillAudio("hundunyutiaohe_yzs");
 				game.log(player, `适应了`, trigger.card)
+				event.yzsAdapted = { card: get.name(trigger.card) };
 			}
 		},
 	},
@@ -8091,6 +8090,7 @@ const skills = {
 				player.addMark("hundunyutiaohe_yzs_wuliangkongchu_yzs_skill", 1, false);
 				if (player.countMark("hundunyutiaohe_yzs_wuliangkongchu_yzs_skill") == 2) {
 					game.log(player, "适应了", "wuliangkongchu_yzs")
+					event.yzsAdapted = { skill: "wuliangkongchu_yzs" };
 					game.trySkillAudio("hundunyutiaohe_yzs")
 					player.playEffectOL(lib.skill.hundunyutiaohe_yzs.Effect);
 				}

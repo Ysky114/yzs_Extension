@@ -893,7 +893,7 @@ const translates = {
 	<font color="#fff821">${get.poptip("SixSouls_yzs_justice")}</font>`,
 	SixSouls_yzs_patience: "耐心",
 	SixSouls_yzs_patience_test:"耐心",
-	SixSouls_yzs_patience_info: `你的回合结束时，你摸2张牌。`,
+	SixSouls_yzs_patience_info: `结束阶段，你摸2张牌。`,
 	SixSouls_yzs_courage: "勇气",
 	SixSouls_yzs_courage_test: "勇气",
 	SixSouls_yzs_courage_info: `你每回合使用的首张【杀】无次数限制且不可响应。`,
@@ -908,7 +908,7 @@ const translates = {
 	SixSouls_yzs_kindness_info: `出牌阶段限1次：你失去1点体力，然后令1名其他角色恢复1点体力。`,
 	SixSouls_yzs_justice: "正义",
 	SixSouls_yzs_justice_test: "正义",
-	SixSouls_yzs_justice_info: `你的回合开始时，你可弃X张手牌(X为你体力值且至多为4)，然后对1名其他角色造成1点伤害或弃置其区域内的至多2张牌。`,
+	SixSouls_yzs_justice_info: `准备阶段，你可弃X张手牌(X为你体力值且至多为4)，然后对1名其他角色造成1点伤害或弃置其区域内的至多2张牌。`,
 	SSF_Nightmare_yzs: "梦魇",
 	SSF_Nightmare_yzs_call:"行动",
 	SSF_Nightmare_yzs_info: `<span class="yzs_xuancai">持恒技</span>：每名角色的回合结束时，你获得1枚【梦魇】标记，你可移除3枚标记以获得额外回合。你无惧死亡。你使用牌无距离限制。你击杀角色不触发奖惩，你需杀死其他所有角色。`,
@@ -1103,9 +1103,9 @@ const translates = {
 	tanbao_yzs_info: `你摸牌时，若你手牌数≤手牌上限，你可多摸至多2张，然后你展示所摸的牌，若其中有♠，你受到1点无来源伤害，或弃置等量张手牌。`,
 
 	zhenglv_yzs: `征旅`,
-	zhenglv_yzs_info: `锁定技：场上角色的出牌阶段限1次：其视为对你使用【借刀杀人】，若你因此造成伤害，其摸2张牌并可正面向上给予你1张牌，你记录其给予牌的点数。`,
+	zhenglv_yzs_info: `锁定技：场上角色的出牌阶段限1次：其视为对你使用【借刀杀人】，若你因此造成伤害，其摸2张牌。`,
 	zhuxiang_yzs: `铸像`,
-	zhuxiang_yzs_info: `${get.poptip("eternalSkill_yzs")}：场上角色指定或成为【杀】的目标后，若之点数你记录过，你可令其摸1张牌，然后其可弃1张手牌以令之不可响应。`,
+	zhuxiang_yzs_info: `${get.poptip("eternalSkill_yzs")}：你使用【杀】时可重铸1张手牌并记录重铸牌点数。场上角色指定或成为【杀】的目标后，若之点数你记录过，你可令其摸1张牌，然后其可弃1张手牌以令之不可响应。`,
 	yongyi_yzs: `勇毅`,
 	yongyi_yzs_info: `转换技：需要时，你可视为使用或打出：①普通【杀】 ②【闪】。 `,
 
@@ -1692,13 +1692,16 @@ const translates = {
 	zuzhouzhiwang_yzs: `诅咒之王`,
 	zuzhouzhiwang_yzs_info: `锁定技：每回合开始时你摸牌至场上角色数张，然后若为你的回合，你选择1名其他角色，除其以外的其他角色依次可调离并摸1张牌。`,
 	shizhongyingfashu_yzs: `十种影法术`,
-	shizhongyingfashu_yzs_info: `锁定技：你使用非式神非虚拟牌时获得1张点数随机的【影】。<br>你可将对应消耗数量的手牌当做未被破坏的${get.poptip("shishenCard_yzs")}使用。<br>
-	每回合限1次：你和“${get.poptip({
+	shizhongyingfashu_yzs_info: `锁定技：你可将一张点数为A的手牌当作${get.poptip("moxuluo_yzs")}使用。<br>
+	你召唤的魔虚罗完成对一张牌或一个技能的适应后，你可重铸1张手牌。若其点数为2～10且未记录过，你记录此点数及本次适应的牌名或技能，并获得${get.poptip("shushikuozhang_yzs")}。<br>
+	每回合限1次：你和你召唤的“${get.poptip({
 		id: "character_Makora_yzs",
 		name: "魔虚罗",
 		type: "character",
 		dialog: "characterDialog",
-	})}”其中一方成为牌的目标时，若二者不为使用者，你可将目标转移给另一方。`,
+	})}”其中一方成为其他角色使用牌的目标时，若另一方不是此牌的目标，你可将目标转移给另一方。`,
+	shushikuozhang_yzs: `术式扩张`,
+	shushikuozhang_yzs_info: `锁定技：你使用牌的结算过程中，其他角色被你记录的技能无效。若此牌的牌名或点数已被你记录，此牌造成的伤害翻倍。<br>你变为“两面宿傩”后保留此技能及其记录。`,
 	fanzhuanshushi_yzs: `反转术式`,
 	fanzhuanshushi_yzs_info: `锁定技：你可将2张非【影】手牌当做【桃】对自己使用，若这两张牌点数相同，结算后你可恢复一个已失效的技能。`,
 	jie_yzs: `解`,

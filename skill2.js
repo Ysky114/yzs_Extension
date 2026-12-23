@@ -2987,7 +2987,7 @@ const skills = {
 				forced: true,
 				priority: 1312,
 				trigger: {
-					player: "phaseEnd"
+					player: "phaseJieshuBegin"
 				},
 				async content(event, trigger, player) {
 					await player.draw(player.hasSkill("SixSouls_yzs") ? 4 : 2);
@@ -3078,10 +3078,10 @@ const skills = {
 				sourceSkill: "SixSouls_yzs",
 				priority: 131,
 				trigger: {
-					player: ["phaseBegin","phaseEnd"]
+					player: ["phaseZhunbeiBegin","phaseJieshuBegin"]
 				},
 				filter(event, player,name) {
-					if (!player.hasSkill("SixSouls_yzs") && name == "phaseEnd") return false;
+					if (!player.hasSkill("SixSouls_yzs") && name == "phaseJieshuBegin") return false;
 					if (player.hp < 1) return false;
 					return player.countCards("h") >= Math.min(player.hp, 4);
 				},
@@ -4036,9 +4036,14 @@ const skills = {
 		filter(event, player) {
 			if (event.player == player) return false;
 			const players = game.players;
-			if (player.hasSkill("zuzhouzhiwang_yzs") && !_status.zuzhouzhiwang_yzs_kill && !game.players.some(cur => cur.name == "GojoSatoru_yzs")) return true;
-			if (players.length <= 2) return false;
-			return true;
+			if (player.hasSkill("zuzhouzhiwang_yzs")) {
+				// 首次击杀后先让五条悟登场，不能在登场前结束对局。
+				if (!_status.zuzhouzhiwang_yzs_kill && !players.some(cur => cur.name == "GojoSatoru_yzs")) return true;
+				// dieBefore 时死者尚在名单中。己方同胜负召唤物不阻止判胜，调离中的对手仍要计入。
+				return players.some(cur => cur !== player && cur !== event.player && !cur._noCheckResult &&
+					!(cur._yzsSharedVictory && cur._source === player));
+			}
+			return players.length > 2;
 		},
 		async content(event, trigger, player) {
 			trigger.noDieAfter = true;

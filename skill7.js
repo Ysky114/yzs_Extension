@@ -5268,7 +5268,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	},
 	//迪奥
 	yzs_TheWorld: {
-		// CSS 波纹 + 内联 SVG 径向位移：只折射反色圆内的画面，不旋转游戏场景。
+		// 外圈柔光和反色裁剪沿原轨迹往返，扩散与回缩前段呈鱼眼，缩至半径一半时转为向心挤压。
 		Effect(player, source = "yzs_TheWorld") {
 			if (typeof document === "undefined" || !document.body) return;
 			// 三种时停共用视觉层，各自结束只释放自身来源。
@@ -5279,122 +5279,257 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				const style = document.createElement("style");
 				style.id = "yzs-theworld-css";
 				style.textContent = `
-.yzs-theworld-fx { position:fixed; inset:0; z-index:99990; pointer-events:none; overflow:hidden; background:none; transform:none; filter:none; transition:none; zoom:1; }
-.yzs-theworld-fx,.yzs-theworld-fx * { box-sizing:border-box; pointer-events:none!important; }
-.yzs-theworld-fx>.tw-layer { position:absolute; inset:0; transform-origin:var(--tw-x) var(--tw-y); }
-.yzs-theworld-fx .tw-still { background:rgba(37,30,55,.07); -webkit-backdrop-filter:grayscale(.7); backdrop-filter:grayscale(.7); animation:yzs-tw-still 1800ms 1400ms both; }
-.yzs-theworld-fx .tw-warp { -webkit-backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62); backdrop-filter:invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62); animation:yzs-tw-warp 1950ms 650ms both; }
-.yzs-theworld-fx .tw-echo { background:radial-gradient(circle at var(--tw-x) var(--tw-y),#eee1ff0d 0%,#9164e918 42%,transparent 72%); animation:yzs-tw-warp 1700ms 1150ms both; }
-.yzs-theworld-fx .tw-aura { position:absolute; left:var(--tw-x); top:var(--tw-y); width:var(--tw-aura); height:var(--tw-aura); border-radius:50%; background:radial-gradient(ellipse,#fff9c0 0%,#ffe36b99 16%,#ffcb3538 43%,#ffdb1200 70%); animation:yzs-tw-aura 1850ms both; }
-.yzs-theworld-fx .tw-ring { position:absolute; left:var(--tw-x); top:var(--tw-y); width:calc(var(--tw-reach) * 2); height:calc(var(--tw-reach) * 2); border-radius:50%; background:radial-gradient(ellipse,transparent 64%,#f1e9ff0a 65%,#b58aff44 66.3%,#f9f4ffaa 67.2%,#b3f5ff99 68%,#8158b938 69%,transparent 71%); -webkit-mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); mask-image:radial-gradient(ellipse,transparent 62%,#000 66%,#000 69%,transparent 72%); animation:yzs-tw-ring 2200ms 720ms both; }
-.yzs-theworld-fx .tw-ring.tw-ring-two { animation-delay:990ms; animation-duration:2450ms; }
-.yzs-theworld-fx .tw-rays { background:repeating-conic-gradient(from 9deg at var(--tw-x) var(--tw-y),transparent 0deg 14deg,#e4cfff25 14.3deg,transparent 15deg 29deg); -webkit-mask-image:radial-gradient(circle at var(--tw-x) var(--tw-y),transparent 2%,#0005 15%,#000 60%); mask-image:radial-gradient(circle at var(--tw-x) var(--tw-y),transparent 2%,#0005 15%,#000 60%); animation:yzs-tw-rays 2200ms 720ms both; }
+.yzs-theworld-fx { position:fixed; inset:0; z-index:99990; overflow:hidden; background:none; transform:none; filter:none; zoom:1; --tw-radius:0px; }
+.yzs-theworld-fx,.yzs-theworld-fx * { box-sizing:border-box; pointer-events:none!important; transition:none; }
+.yzs-theworld-fx>.tw-layer { position:absolute; inset:0; }
+.yzs-theworld-fx .tw-still { opacity:0; background:rgba(37,30,55,.07); -webkit-backdrop-filter:grayscale(.7); backdrop-filter:grayscale(.7); }
+.yzs-theworld-fx .tw-warp {
+  clip-path:circle(var(--tw-radius) at var(--tw-x) var(--tw-y));
+  --tw-color:invert(1) saturate(0.38) url("#yzs-theworld-colors");
+  -webkit-backdrop-filter:var(--tw-color);
+  backdrop-filter:var(--tw-color);
+}
+.yzs-theworld-fx .tw-refraction.tw-lens {
+  clip-path:circle(min(var(--tw-radius),var(--tw-limit)) at var(--tw-x) var(--tw-y));
+  -webkit-backdrop-filter:url("#yzs-theworld-lens") blur(1px);
+  backdrop-filter:url("#yzs-theworld-lens") blur(1px);
+}
+.yzs-theworld-fx .tw-ring {
+  --tw-glow:min(calc(var(--tw-radius) * .18),10vmin);
+  background:radial-gradient(circle at var(--tw-x) var(--tw-y),
+    #fffce900 calc(var(--tw-radius) - var(--tw-glow) * 1.05),
+    #fffce912 calc(var(--tw-radius) - var(--tw-glow) * .73),
+    #fffde95c calc(var(--tw-radius) - var(--tw-glow) * .46),
+    #fffff4d6 calc(var(--tw-radius) - var(--tw-glow) * .24),
+    #fffffcfc calc(var(--tw-radius) - var(--tw-glow) * .1),
+    white var(--tw-radius),
+    #fff9fbfa calc(var(--tw-radius) + var(--tw-glow) * .13),
+    #ffedf5c7 calc(var(--tw-radius) + var(--tw-glow) * .35),
+    #ffe5ee75 calc(var(--tw-radius) + var(--tw-glow) * .63),
+    #ffcee530 calc(var(--tw-radius) + var(--tw-glow) * .95),
+    #ffcee50b calc(var(--tw-radius) + var(--tw-glow) * 1.31),
+    #ffcee500 calc(var(--tw-radius) + var(--tw-glow) * 1.75));
+}
+.yzs-theworld-fx .tw-aura { position:absolute; left:var(--tw-x); top:var(--tw-y); width:var(--tw-aura); height:var(--tw-aura); border-radius:50%; background:radial-gradient(ellipse,#fff9c0 0%,#ffe36b99 16%,#ffcb3538 43%,#ffdb1200 70%); animation:yzs-tw-aura 750ms both; }
 .yzs-theworld-fx.tw-frozen .tw-transient { display:none; }
 .yzs-theworld-fx.tw-ending { animation:yzs-tw-end 420ms ease-out forwards; }
-@keyframes yzs-tw-still { from { clip-path:circle(0px at var(--tw-x) var(--tw-y)); } to { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); } }
-@keyframes yzs-tw-warp {
-  0% { clip-path:circle(0px at var(--tw-x) var(--tw-y)); opacity:0; }
-  8% { clip-path:circle(calc(var(--tw-reach) * .03) at var(--tw-x) var(--tw-y)); opacity:1; }
-  34% { clip-path:circle(calc(var(--tw-reach) * .28) at var(--tw-x) var(--tw-y)); }
-  62% { clip-path:circle(calc(var(--tw-reach) * .68) at var(--tw-x) var(--tw-y)); opacity:.95; }
-  82% { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); opacity:.65; }
-  100% { clip-path:circle(var(--tw-reach) at var(--tw-x) var(--tw-y)); opacity:0; }
-}
-@keyframes yzs-tw-ring {
-  0% { transform:translate(-50%,-50%) scale(.005); opacity:0; }
-  8% { opacity:1; }
-  38% { transform:translate(-50%,-50%) scale(.38,.34) rotate(-9deg); opacity:.95; }
-  68% { transform:translate(-50%,-50%) scale(.84,.93) rotate(7deg); opacity:.65; }
-  100% { transform:translate(-50%,-50%) scale(1.55); opacity:0; }
-}
 @keyframes yzs-tw-aura { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 32% { opacity:.9; } 55% { transform:translate(-50%,-50%) scale(1); opacity:1; } 100% { transform:translate(-50%,-50%) scale(1.9); opacity:0; } }
-@keyframes yzs-tw-rays { 0%,100% { opacity:0; transform:scale(1); } 25% { opacity:.6; transform:scale(1.06) rotate(2deg); } 65% { opacity:.25; transform:scale(1) rotate(-1deg); } }
 @keyframes yzs-tw-end { to { opacity:0; } }
-@media(prefers-reduced-motion:reduce) { .yzs-theworld-fx .tw-rays,.yzs-theworld-fx .tw-echo { display:none; } }
 `;
 				document.head.appendChild(style);
 			}
 			const root = document.createElement("div");
 			root.className = "yzs-theworld-fx";
 			root.setAttribute("aria-hidden", "true");
-			for (const name of ["tw-still", "tw-warp", "tw-echo", "tw-rays", "tw-ring", "tw-ring tw-ring-two", "tw-aura"]) {
+			for (const name of ["tw-still tw-layer", "tw-refraction tw-layer tw-transient", "tw-warp tw-layer tw-transient", "tw-ring tw-layer tw-transient", "tw-aura tw-transient"]) {
 				const layer = document.createElement("div");
-				layer.className = name + (name === "tw-still" ? " tw-layer" : " tw-transient" + (/tw-warp|tw-echo|tw-rays/.test(name) ? " tw-layer" : ""));
+				layer.className = name;
 				root.appendChild(layer);
 			}
-			// Native game zoom transforms body; keep SVG backdrop sampling in viewport space.
-			// A transformed ancestor causes clipped/mirrored tiles in Chromium/WebView.
+			// 游戏会单独缩放 body，特效与它并列，避免 SVG 采样被游戏缩放裁切。
 			document.documentElement.appendChild(root);
+			let x = 0, y = 0, reach = 0, lensLimit = 0;
 			const locate = () => {
 				const bounds = root.getBoundingClientRect();
 				if (!bounds.width || !bounds.height) return;
 				let rect = player?.node?.avatar?.getBoundingClientRect();
 				if (!rect?.width || !rect.height) rect = player?.getBoundingClientRect?.();
 				const width = root.clientWidth, height = root.clientHeight;
-				const x = rect?.width ? (rect.left + rect.width / 2 - bounds.left) * width / bounds.width : width / 2;
-				const y = rect?.height ? (rect.top + rect.height / 2 - bounds.top) * height / bounds.height : height / 2;
+				x = rect?.width ? (rect.left + rect.width / 2 - bounds.left) * width / bounds.width : width / 2;
+				y = rect?.height ? (rect.top + rect.height / 2 - bounds.top) * height / bounds.height : height / 2;
 				root.style.setProperty("--tw-x", x + "px");
 				root.style.setProperty("--tw-y", y + "px");
-				root.style.setProperty("--tw-reach", Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 1.12 + "px");
+				reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) * 1.24;
+				// 限制位移贴图的实际像素尺寸，避免大屏全屏滤镜拖慢回缩。
+				lensLimit = Math.min(Math.min(width, height) * .8, 512 / (window.devicePixelRatio || 1));
+				root.style.setProperty("--tw-limit", lensLimit + "px");
 				root.style.setProperty("--tw-aura", Math.max(120, (rect?.width || 100) * width / bounds.width * 2.6) + "px");
 			};
-			locate();
-			const warp = root.querySelector(".tw-warp");
+			const still = root.querySelector(".tw-still");
+			const warp = root.querySelector(".tw-warp"), refraction = root.querySelector(".tw-refraction");
 			const ns = "http://www.w3.org/2000/svg";
 			const svg = document.createElementNS(ns, "svg");
 			svg.setAttribute("width", "0");
 			svg.setAttribute("height", "0");
 			svg.style.cssText = "position:absolute;pointer-events:none;overflow:hidden";
-			// R/G 分别编码水平/垂直位移；径向蒙版令圆心不偏移、圆边缘平滑归零。
-			const vector = `<svg xmlns="${ns}" width="256" height="256" viewBox="0 0 256 256"><defs>
-<linearGradient id="x"><stop stop-color="#ff0000"/><stop offset="1" stop-color="#000000"/></linearGradient>
-<linearGradient id="y" x2="0" y2="1"><stop stop-color="#00ff00"/><stop offset="1" stop-color="#000000"/></linearGradient>
-<radialGradient id="a"><stop stop-color="white"/><stop offset=".2" stop-color="#eeeeee"/><stop offset=".5" stop-color="#999999"/><stop offset=".8" stop-color="#222222"/><stop offset="1" stop-color="black"/></radialGradient>
-<mask id="m"><rect width="256" height="256" fill="url(#a)"/></mask></defs>
-<rect width="256" height="256" fill="#808000"/><g mask="url(#m)"><rect width="256" height="256" fill="url(#x)"/><rect width="256" height="256" fill="url(#y)" style="mix-blend-mode:screen"/></g></svg>`;
 			svg.innerHTML = `<defs><filter id="yzs-theworld-lens" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-color="#808000" result="neutral"/><feImage width="1" height="1" preserveAspectRatio="none" result="lens"/>
-<feComposite in="lens" in2="neutral" operator="over"/><feGaussianBlur stdDeviation="2"/>
+<feFlood flood-color="#808000" result="neutral"/>
+<feImage width="1" height="1" preserveAspectRatio="none" result="lens"/>
+<feImage width="1" height="1" preserveAspectRatio="none" result="pull"/>
+<feComposite in="lens" in2="pull" operator="arithmetic" k2="1" k3="0" result="mixed"/>
+<feComposite in="mixed" in2="neutral" operator="over"/><feGaussianBlur stdDeviation="1.5"/>
 <feComponentTransfer><feFuncR type="linear" slope="1" intercept="-0.00196078431372549"/><feFuncG type="linear" slope="1" intercept="-0.00196078431372549"/></feComponentTransfer>
-<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`;
-			const lensFilter = svg.querySelector("filter"), lensImage = svg.querySelector("feImage");
-			const displacement = svg.querySelector("feDisplacementMap"), mapBlur = svg.querySelector("feGaussianBlur");
-			lensImage.setAttribute("href", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(vector));
+<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="yzs-theworld-colors" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feComponentTransfer><feFuncR type="table"/><feFuncG type="table"/><feFuncB type="table"/></feComponentTransfer>
+</filter></defs>`;
+			const lensFilter = svg.querySelector("filter"), images = svg.querySelectorAll("feImage");
+			const blend = svg.querySelector('feComposite[result="mixed"]');
+			const displacement = svg.querySelector("feDisplacementMap");
 			root.appendChild(svg);
-			// Cap inverted brightness: the default dark background must not become a white screen.
-			// Keep the CSS fallback and SVG lens color chains identical.
-			const lensStyle = 'url("#yzs-theworld-lens") invert(1) hue-rotate(220deg) saturate(1.6) brightness(.62)';
-			warp.style.setProperty("backdrop-filter", lensStyle);
-			warp.style.setProperty("-webkit-backdrop-filter", lensStyle);
-			let lensFrame = 0, lastLensFrame = -Infinity;
+			// R/G 记录水平、垂直位移。两种位移图只在初始化及窗口尺寸改变时生成。
+			const lensRange = 245, pullRange = 155;
+			const prepareMaps = () => {
+				const map = document.createElement("canvas");
+				map.width = map.height = 256;
+				const ctx = map.getContext("2d");
+				if (!ctx) return;
+				const fishMap = ctx.createImageData(map.width, map.height);
+				const pullMap = ctx.createImageData(map.width, map.height);
+				const width = root.clientWidth, height = root.clientHeight;
+				const half = map.width / 2;
+				for (let row = 0; row < pullMap.height; row++) {
+					const dy = (row + .5) / half - 1;
+					const uy = Math.abs(dy) * lensLimit / Math.max(1, dy < 0 ? y : height - y);
+					for (let col = 0; col < pullMap.width; col++) {
+						const dx = (col + .5) / half - 1;
+						const ux = Math.abs(dx) * lensLimit / Math.max(1, dx < 0 ? x : width - x);
+						// u 沿射线在镜头边缘或屏幕边缘达到 1，防止靠边座位采到镜像。
+						const r2 = dx * dx + dy * dy;
+						const u = Math.max(Math.sqrt(r2), ux, uy);
+						// 取样半径从 u 过渡到 1-(1-u)^13，中心压紧，外围沿半径拉长，不翻折。
+						const v = Math.max(0, 1 - u);
+						const shift = pullRange * (v - v ** 13) / u;
+						const i = (row * pullMap.width + col) * 4;
+						// 鱼眼向圆心取样，扩大中央画面，靠近镜头边缘时平滑归零。
+						const bulge = lensRange * Math.max(0, 1 - r2 * r2) ** 1.3;
+						fishMap.data[i] = 128 - dx * bulge;
+						fishMap.data[i + 1] = 128 - dy * bulge;
+						fishMap.data[i + 3] = 255;
+						pullMap.data[i] = 128 + dx * shift;
+						pullMap.data[i + 1] = 128 + dy * shift;
+						pullMap.data[i + 3] = 255;
+					}
+				}
+				ctx.putImageData(fishMap, 0, 0);
+				images[0].setAttribute("href", map.toDataURL());
+				ctx.putImageData(pullMap, 0, 0);
+				images[1].setAttribute("href", map.toDataURL());
+			};
+			// 预热时保持静止。两段震动与波纹共用时钟，满屏停顿和收束时归位。
+			const halfDuration = 750;
+			let shake;
+			if (window.KeyframeEffect && window.Animation && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+				// 参考时间（毫秒）、横纵偏移（vmin）、放大百分比。轻微放大以免抖动时露出画面边缘。
+				const shakeKeys = [
+					[0, 0, 0, 0], [45, -.16, .24, .8], [90, .28, -.42, 1.2], [130, -.13, .33, 1.5],
+					[175, -.31, -.62, 1.8], [215, .17, .53, 2], [255, .33, -.38, 2.2], [310, -.1, .72, 2.6],
+					[355, -.47, -1.14, 3], [395, .31, 1.32, 3.2], [445, .46, -1.36, 3.2],
+					[485, -.26, .92, 2.8], [530, .16, -.75, 2], [575, -.11, .31, 1], [630, 0, 0, 0],
+					[870, 0, 0, 0], [915, -.18, -.36, 1.2], [960, .33, .79, 2.2], [1000, -.22, -.88, 3.1],
+					[1045, .4, 1.53, 3.8], [1085, -.51, -1.24, 4.3], [1125, -.67, 1.94, 4.5],
+					[1165, .62, -2.05, 4.6], [1215, .32, 1.43, 3.8], [1255, -.4, -1.18, 3.1],
+					[1300, -.15, .78, 2.3], [1340, .21, -.52, 1.6], [1385, -.11, .33, 1], [1430, .06, -.14, .5], [1500, 0, 0, 0],
+				];
+				const frames = shakeKeys.map(([ms, dx, dy, zoom]) => ({
+					offset: ms / shakeKeys.at(-1)[0],
+					transform: `translate(${dx}vmin,${dy}vmin) scale(${1 + zoom / 100})`,
+				}));
+				// 在桌面和光圈的共同根节点叠加位移，保留游戏对 body 的缩放。
+				const camera = new window.KeyframeEffect(document.documentElement, frames, { duration: halfDuration * 2, composite: "add" });
+				shake = new window.Animation(camera);
+			}
+			let lensFrame = 0;
 			const stopLens = () => {
 				cancelAnimationFrame(lensFrame);
 				lensFrame = 0;
+				shake?.cancel();
+				refraction.classList.remove("tw-lens");
 				displacement.setAttribute("scale", "0");
-				warp.style.removeProperty("backdrop-filter");
-				warp.style.removeProperty("-webkit-backdrop-filter");
 			};
+			const smoothstep = (a, b, value) => {
+				const p = Math.max(0, Math.min(1, (value - a) / (b - a)));
+				return p * p * (3 - 2 * p);
+			};
+			// t 从 0 扩散到 1，再回缩到 2。每行是反色后从暗到亮的九个色阶，灰度底图也能显色。
+			const palette = [
+				[0, [0x08071a, 0x0e102c, 0x131734, 0x0d3035, 0x1d5733, 0x2c892a, 0x68c21c, 0xb5ee62, 0xf5ffe0]],
+				[0.36, [0x03081c, 0x050824, 0x041729, 0x012b30, 0x014a39, 0x006e45, 0x06bc5e, 0x72e88e, 0xedffdd]],
+				[0.59, [0x05041c, 0x0b112b, 0x10204b, 0x0b3680, 0x135b9b, 0x0983c8, 0x29b5ec, 0x7fd2ff, 0xccefff]],
+				[0.8, [0x06031a, 0x180a35, 0x300b67, 0x421d93, 0x5732c1, 0x7855de, 0x966cf8, 0xb494ff, 0xe3d8ff]],
+				// 满屏后由蓝过渡至青紫，收束时落在浅黄绿。
+				[1.06, [0x06071d, 0x130c43, 0x162964, 0x1a388b, 0x2d5db9, 0x3b80c8, 0x679de6, 0xa7caff, 0xd4e8ff]],
+				[1.22, [0x05091a, 0x060d21, 0x061933, 0x0b2842, 0x034955, 0x016576, 0x0da2a1, 0x74d3d1, 0xc8faf5]],
+				[1.42, [0x09071b, 0x12072c, 0x260934, 0x411558, 0x4d146e, 0x713c8d, 0x945bb8, 0xbc91e6, 0xefdfff]],
+				[1.54, [0x040317, 0x130a20, 0x221332, 0x301548, 0x193755, 0x065d6e, 0x199584, 0x7cd8b5, 0xf8ffde]],
+				[1.69, [0x060515, 0x0d0b14, 0x161123, 0x1b232a, 0x203827, 0x47702a, 0x89b540, 0xc8e383, 0xf8ffec]],
+				[2, [0x080915, 0x0f141e, 0x242934, 0x283824, 0x3b5525, 0x809a53, 0xbfd881, 0xe5f8ac, 0xf7ffef]],
+			];
+			const channels = svg.querySelector("#yzs-theworld-colors feComponentTransfer").children;
+			const updateColors = t => {
+				const index = palette.findIndex(([time]) => time > t);
+				const [from, startColors] = palette[index - 1], [to, endColors] = palette[index];
+				const p = smoothstep(from, to, t);
+				for (let i = 0; i < 3; i++) {
+					const shift = 16 - 8 * i;
+					const values = startColors.map((color, j) => {
+						const a = (color >> shift) & 255, b = (endColors[j] >> shift) & 255;
+						return ((a + (b - a) * p) / 255).toFixed(4);
+					});
+					channels[i].setAttribute("tableValues", values.join(" "));
+				}
+			};
+			let lastSize = -1, lastScale = -1, mapsDirty = true;
+			const setRadius = (fraction, returning) => {
+				const radius = reach * fraction;
+				root.style.setProperty("--tw-radius", radius + "px");
+				// 以半径变化控制过渡。满屏时保留部分鱼眼，回缩约一半后向心压缩占主导。
+				const contraction = returning ? 1 - fraction : 0;
+				const fish = (1 - .65 * smoothstep(.68, 1, fraction)) * (1 - smoothstep(.32, .55, contraction));
+				const pull = smoothstep(.44, .8, contraction) * (.88 + .12 * contraction);
+				// 取样范围比光圈收得慢，持续把远处纹理拉向中心。
+				const size = Math.min(lensLimit, radius + .6 * pull * (lensLimit - radius));
+				const fishWeight = .73 * fish / lensRange, pullWeight = .96 * pull / pullRange;
+				const total = fishWeight + pullWeight;
+				const scale = size * 255 * total;
+				if (size === lastSize && scale === lastScale) return;
+				lastScale = scale;
+				refraction.classList.toggle("tw-lens", scale > 0);
+				if (scale <= 0) return;
+				// 混合位移向量，只折射一次画面，交接时不会叠出重影。
+				blend.setAttribute("k2", fishWeight / total);
+				blend.setAttribute("k3", pullWeight / total);
+				if (size !== lastSize) {
+					for (const image of images) {
+						image.setAttribute("x", x - size);
+						image.setAttribute("y", y - size);
+						image.setAttribute("width", size * 2);
+						image.setAttribute("height", size * 2);
+					}
+					lastSize = size;
+				}
+				displacement.setAttribute("scale", scale);
+			};
+			// 预热后用同一条曲线往返，满屏的短暂停留正好跨过 1.5 秒的停音点。
+			const start = performance.now() + 750;
 			const updateLens = now => {
-				// 跟随 CSS 实际圆形裁剪范围，避免帧率/后台计时差异令扭曲跑出反色圆。
-				if (now - lastLensFrame >= 30) {
-					lastLensFrame = now;
-					const computed = getComputedStyle(warp);
-					const match = computed.clipPath.match(/^circle\(([\d.]+)px/);
-					const radius = Math.max(1, Number(match?.[1] || 0) * .94);
-					const x = parseFloat(root.style.getPropertyValue("--tw-x"));
-					const y = parseFloat(root.style.getPropertyValue("--tw-y"));
-					lensImage.setAttribute("x", x - radius);
-					lensImage.setAttribute("y", y - radius);
-					lensImage.setAttribute("width", radius * 2);
-					lensImage.setAttribute("height", radius * 2);
-					mapBlur.setAttribute("stdDeviation", Math.max(1, radius / 100));
-					// 波纹扩大后降低相对折射强度，也避免大位移放大颜色通道的采样台阶。
-					displacement.setAttribute("scale", Math.min(220, radius * 1.05) * (Number(computed.opacity) || 0));
+				const t = (now - start) / halfDuration;
+				if (t >= 2) {
+					still.style.opacity = "1";
+					root.classList.add("tw-frozen");
+					root.style.removeProperty("--tw-radius");
+					stopLens();
+					return;
+				}
+				if (mapsDirty) {
+					prepareMaps();
+					mapsDirty = false;
+				}
+				if (t >= 0) {
+					if (shake) shake.currentTime = now - start;
+					// 满屏停顿时半径不变，反色仍随时间过渡。
+					updateColors(t);
+					// 仅光圈轨迹镜像，满屏后再切换底色，避免出现第二道灰度波纹。
+					const travel = Math.min(1, (1 - Math.abs(t - 1)) / .84);
+					setRadius(travel * (.45 + .55 * travel), t >= 1);
+					still.style.opacity = Math.min(1, Math.max(0, (t - .84) / .32));
 				}
 				lensFrame = requestAnimationFrame(updateLens);
 			};
 			const resize = () => {
 				locate();
+				lastSize = -1;
+				mapsDirty = true;
 				lensFilter.setAttribute("x", "0");
 				lensFilter.setAttribute("y", "0");
 				lensFilter.setAttribute("width", root.clientWidth);
@@ -5446,8 +5581,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			timers.push(setTimeout(() => {
 				if (_status.yzsTheWorldEffect === state && [...sources].some(key => _status[key]) && !ending) ui.backgroundMusic?.pause();
 			}, 1500));
-			timers.push(setTimeout(stopLens, 2800));
-			timers.push(setTimeout(() => { root.classList.add("tw-frozen"); }, 3600));
 		},
 		clearEffect(source = "yzs_TheWorld") {
 			const state = _status.yzsTheWorldEffect;
