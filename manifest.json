@@ -1,6 +1,6 @@
 {
-  "version": "0.99.7.3",
-  "update": "0.99.7.3",
+  "version": "0.99.7.4",
+  "update": "0.99.7.4",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -757,13 +757,13 @@
     "character.js": "2805aafbe3d206cdeaed030f04d7668690184593",
     "dynamicTranslate.js": "e19d27f2a269e1903c638c558c882b7939ce4463",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "9962346e10fc9351e8c6d42500feadac77af6460",
+    "extension.js": "42142d02bd47c71cb0dd74ecb89cdb35d2566835",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
     "func/records.js": "9b71c27b014015b0319ebbc57fd6d514380b7b40",
     "func/recordView.js": "5cb7b518de9bcfd179060b87bda80f52c3f355ad",
     "func/settle.js": "0d30c310da795be6790a9d680cd2cd402e312653",
-    "func/trigger.js": "368a6dc60f0187831aae891070759f848e9562b6",
+    "func/trigger.js": "1b29ee0e453bfae8bd78bdf4c815281963d926d8",
     "genManifest.js": "3d491d52d23781bdf376472480fb103e01cee0d0",
     "image/AdmiredWitch_yzs.png": "7aa1424e93435d7ae1a0e8822773f929e588e8de",
     "image/aiqi_yzs_discard.png": "6dbb7e741cc9dd7f50ec0613dd533c6b8ccb4fbb",
@@ -1183,9 +1183,9 @@
     "skill2.js": "1fa2ee340f81cd6746844d05f4f7cdd8899b5311",
     "skill3.js": "1ace6800779f4518de675a5fc9c23a2f0fc33af7",
     "skill4.js": "16da3fa8cb405fe4ca3f1c22a30e5d64c12d14b3",
-    "skill5.js": "660ba7e6e4cd10cc6aee5c997342faaa992e25db",
+    "skill5.js": "1130823093b22a518eb2b95b6c1c059fd52d1d9f",
     "skill6.js": "d51bb9f4b53526960438a4d5ae8977fe3e20d177",
-    "skill7.js": "1de4399609bd9938a4092db1a8d2e1890bfb8e55",
+    "skill7.js": "9a337b6eb55f8fc0e6ddb39cc931b3b4c95bb6c9",
     "translate.js": "e3d6469d9aa93138d52c48870cee1482f5b0cca5",
     "update.js": "be50e83284bedd6bd563691225f59c09867e3955"
   }

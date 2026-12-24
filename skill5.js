@@ -4936,20 +4936,7 @@ const skills = {
 					return _status._yzsDomain && _status._yzsDomainPlayer == event.player;
 				},
 				async content(event, trigger, player) {
-					game.broadcastAll(() => {
-						if (ui.domain) {
-							ui.domain.destroy();
-						} else {
-							node.classList.add("hidden");
-							document.body.insertBefore(node, ui.window);
-							ui.refresh(node);
-							node.classList.remove("hidden");
-						}
-						delete ui.domain
-						_status._yzsDomainCount = 0;
-						delete _status._yzsDomain;
-						delete _status._yzsDomainPlayer;
-					});
+					game.yzs_setDomainCount(0);
 				}
 			},
 		},
@@ -4963,34 +4950,13 @@ const skills = {
 		},
 		priority: -114,
 		filter(event, player) {
-			return _status._yzsDomain || _status._yzsDomainCount > 0
+			return _status._yzsDomain && _status._yzsDomainCount > 0;
 		},
 		async content(event, trigger, player) {
-			let target = _status._yzsDomainPlayer;
-			if (target) {
-				let skills = lib.character[target.name][3].filter(skill => {
-					const categories = get.skillCategoriesOf(skill, target);
-					return (!categories.some(type => lib.skill.AiSi_yzs.bannedType.includes(type)) || lib.skill[skill].domain) && target.hasSkill(skill);
-				});
-				target.tempBanSkill(skills, { player: "phaseEnd" })
-				game.log(target,"陷入了术式熔断")
-			}
-			game.broadcastAll(() => {
-				_status._yzsDomainCount--;
-				if (_status._yzsDomainCount > 0) return;
-				if (ui.domain) {
-					ui.domain.destroy();
-				} else {
-					node.classList.add("hidden");
-					document.body.insertBefore(node, ui.window);
-					ui.refresh(node);
-					node.classList.remove("hidden");
-				}
-				delete ui.domain
-				_status._yzsDomainCount = 0;
-				delete _status._yzsDomain;
-				delete _status._yzsDomainPlayer;
-			});
+			const owner = _status._yzsDomainPlayer;
+			const remaining = _status._yzsDomainCount - 1;
+			game.yzs_setDomainCount(remaining);
+			if (remaining === 0) game.yzs_domainBurnout(owner);
 		}
 	},
 	//宿傩(伏黑惠)
@@ -7245,52 +7211,6 @@ const skills = {
 			ban: {
 				charlotte: true,
 			},
-			revive: {
-				audio:"SixEyes_yzs_revive",
-				forced: true,
-				forceDie: true,
-				priority: 13,
-				trigger: {
-					player: ["reviveEnd","recoverEnd"]
-				},
-				async content(event, trigger, player) {
-					if (player.hp <= 0) return false;
-					if (player.name != "GojoSatoru_yzs") return;
-					if (!player.countMark("wuxiaxianshushi_yzs_die")) return;
-					player.clearMark("wuxiaxianshushi_yzs_die",false)
-					game.broadcastAll(function (current) {
-						if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs.png");
-					}, player)
-					for (let target of game.filterPlayer(cur => cur.hasSkill("zuzhouzhiwang_yzs"))) {
-						target.chat("真的假的？")
-					}
-				}
-			},
-			die: {
-				forceDie: true,
-				forced: true,
-				popup: false,
-				priority: -21314,
-				trigger: {
-					player: "dieBegin",
-				},
-				filter(event, player) {
-					return player.name == "GojoSatoru_yzs" && event.source && event.source.isAlive()&&event.source!=player;
-				},
-				async content(event, trigger, player) {
-					player.addMark("wuxiaxianshushi_yzs_die",1,false)
-					game.broadcastAll(function (current) {
-						if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs_die.png");
-					}, player)
-					let name = get.translation(trigger.source);
-					if (trigger.source.hasSkill("zuzhouzhiwang_yzs")) name = "宿傩"
-					player.chat(`没能让${name}大人尽兴，真是抱歉啊`)
-					trigger.source.chat("令人愉悦！")
-					setTimeout(() => {
-						trigger.source.chat(`${get.translation(player)}，我大概这辈子都不会忘了你吧`)
-					}, 1500)
-				},
-			},
 			use: {
 				priority: 31,
 				trigger: {
@@ -7365,9 +7285,6 @@ const skills = {
 		audio: "ext:一中杀/audio/skill:6",
 		nobracket: true,
 		priority: 12,
-		init: function (player, skill) {
-			player.addSkill("wuxiaxianshushi_yzs_die","wuxiaxianshushi_yzs_revive");
-		},
 		trigger: {
 			player: "damageBegin3"
 		},

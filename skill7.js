@@ -783,8 +783,60 @@ const skills = {
 			await player.loseHp();
 		}
 	},
+	// 彩蛋跟随五条悟本人，避免【无下限】熔断时一并禁用，或被其他角色复制。
+	_yzs_gojoDie: {
+		charlotte: true,
+		ruleSkill: true,
+		forceDie: true,
+		forced: true,
+		popup: false,
+		priority: -21314,
+		trigger: { player: "dieBegin" },
+		filter(event, player) {
+			return player.name === "GojoSatoru_yzs";
+		},
+		async content(event, trigger, player) {
+			player.storage.yzs_gojoDeathPortrait = true;
+			game.broadcastAll(current => {
+				if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs_die.png");
+			}, player);
+
+			const source = trigger.source;
+			if (!source?.isAlive() || source === player) return;
+			// 只替换台词中的称呼，击杀归属和回应者仍为实际伤害来源。
+			const opponent = get.itemtype(source._source) === "player" ? source._source : source;
+			const name = opponent.hasSkill("zuzhouzhiwang_yzs") ? "宿傩" : get.translation(opponent);
+			player.chat(`没能让${name}大人尽兴，真是抱歉啊`);
+			source.chat("令人愉悦！");
+			setTimeout(() => {
+				source.chat(`${get.translation(player)}，我大概这辈子都不会忘了你吧`);
+			}, 1500);
+		},
+	},
+	_yzs_gojoRevive: {
+		audio: "SixEyes_yzs_revive",
+		charlotte: true,
+		ruleSkill: true,
+		forced: true,
+		forceDie: true,
+		popup: false,
+		priority: 13,
+		trigger: { player: ["reviveEnd", "recoverEnd"] },
+		filter(event, player) {
+			return player.name === "GojoSatoru_yzs" && player.hp > 0 && player.storage.yzs_gojoDeathPortrait;
+		},
+		async content(event, trigger, player) {
+			delete player.storage.yzs_gojoDeathPortrait;
+			game.broadcastAll(current => {
+				if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs.png");
+			}, player);
+			for (const target of game.filterPlayer(cur => cur.hasSkill("zuzhouzhiwang_yzs"))) {
+				target.chat("真的假的？");
+			}
+		},
+	},
 	yzs_wuxiaxian: {
-		group: ["yzs_wuxiaxian_equip", "yzs_wuxiaxian_die", "yzs_wuxiaxian_revive"],
+		group: ["yzs_wuxiaxian_equip"],
 		subSkill: {
 			equip: {
 				yzs_PPSkill: true,
@@ -819,52 +871,6 @@ const skills = {
 					trigger.cancel();
 					player.addTempSkill("yzs_wuxiaxian_wuxian_skill_mark");
 					player.addMark("yzs_wuxiaxian_wuxian_skill_mark", 1, false)
-				},
-			},
-			revive: {
-				audio: "SixEyes_yzs_revive",
-				forced: true,
-				forceDie: true,
-				priority: 13,
-				trigger: {
-					player: ["reviveEnd", "recoverEnd"]
-				},
-				async content(event, trigger, player) {
-					if (player.hp <= 0) return false;
-					if (player.name != "GojoSatoru_yzs") return;
-					if (!player.countMark("wuxiaxianshushi_yzs_die")) return;
-					player.clearMark("wuxiaxianshushi_yzs_die", false)
-					game.broadcastAll(function (current) {
-						if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs.png");
-					}, player)
-					for (let target of game.filterPlayer(cur => cur.hasSkill("zuzhouzhiwang_yzs"))) {
-						target.chat("真的假的？")
-					}
-				}
-			},
-			die: {
-				forceDie: true,
-				forced: true,
-				popup: false,
-				priority: -21314,
-				trigger: {
-					player: "dieBegin",
-				},
-				filter(event, player) {
-					return player.name == "GojoSatoru_yzs" && event.source && event.source.isAlive() && event.source != player;
-				},
-				async content(event, trigger, player) {
-					player.addMark("wuxiaxianshushi_yzs_die", 1, false)
-					game.broadcastAll(function (current) {
-						if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/GojoSatoru_yzs_die.png");
-					}, player)
-					let name = get.translation(trigger.source);
-					if (trigger.source.hasSkill("zuzhouzhiwang_yzs")) name = "宿傩"
-					player.chat(`没能让${name}大人尽兴，真是抱歉啊`)
-					trigger.source.chat("令人愉悦！")
-					setTimeout(() => {
-						trigger.source.chat(`${get.translation(player)}，我大概这辈子都不会忘了你吧`)
-					}, 1500)
 				},
 			},
 		},
@@ -5257,7 +5263,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		async content(event, trigger, player) {
 			const target = event.targets[0];
 			await target.draw(3);
-			target.addSkill("yzs_LittleKing_visible", {global:"roundEnd"})
+			target.addTempSkill("yzs_LittleKing_visible", {global:"roundEnd"})
 		},
 		ai: {
 			viewHandcard: true,
@@ -5587,21 +5593,60 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			if (!state?.sources.delete(source)) return;
 			if (!state.sources.size) state.finish();
 		},
-		group: ["yzs_TheWorld_buff1", "yzs_TheWorld_start","yzs_TheWorld_kill"],
+		endTimeStop(player) {
+			game.broadcastAll(current => {
+				if (_status.yzs_TheWorld !== current) return;
+				_status.yzs_TheWorld = false;
+				lib.skill.yzs_TheWorld.clearEffect();
+				game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
+				setTimeout(() => {
+					if (_status.yzsTheWorldEffect?.sources.size || _status.over) return;
+					const music = lib.config.background_music;
+					if (music && music !== "music_off") ui.backgroundMusic?.play();
+				}, 2000);
+			}, player);
+		},
+		group: ["yzs_TheWorld_buff1", "yzs_TheWorld_start", "yzs_TheWorld_kill"],
 		subSkill: {
 			buff1: {
 				priority: 145,
 				popup: false,
 				forced: true,
 				trigger: {
-					player:"phaseBegin"
+					player: "phaseBegin",
 				},
 				filter(event, player) {
-					return event.skill =="yzs_TheWorld"
+					return event.skill === "yzs_TheWorld";
 				},
 				async content(event, trigger, player) {
-					player.addSkill("yzs_TheWorld_buff")
-				}
+					player.addSkill("yzs_TheWorld_buff");
+					// 被强制结束的回合可能跳过 phaseAfter，回合退出时兜底结算一次。
+					trigger.insertAfter(lib.skill.yzs_TheWorld_buff_end.content, { player, forceDie: true, includeOut: true });
+
+					if (trigger.yzsTheWorldPhase === "phaseDraw") {
+						game.broadcastAll(() => {
+							game.yzs_playAudio("ext:一中杀/audio/skill/yzs_TheWorld.mp3");
+						});
+						setTimeout(() => {
+							if (trigger.finished) return;
+							const audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(3 * Math.random()) + ".mp3";
+							game.broadcastAll(audio => game.yzs_playAudio(audio), audio);
+						}, 1500);
+						return;
+					}
+					if (trigger.yzsTheWorldPhase !== "phaseUse") return;
+					// 同一个 phaseAfter 可以排入多个【世界】，轮到本人时才启动波纹和灰幕。
+					const audio = "ext:一中杀/audio/skill/yzs_TheWorld" + Math.ceil(6 * Math.random()) + ".mp3";
+					game.broadcastAll((current, audio) => {
+						_status.yzs_TheWorld = current;
+						game.yzs_playAudio(audio);
+						current.$skill("THE WORLD", "legend", "fire");
+						lib.skill.yzs_TheWorld.Effect(current);
+					}, player, audio);
+					await new Promise(resolve => setTimeout(resolve, 5000));
+					const startAudio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(8 * Math.random()) + ".mp3";
+					game.broadcastAll(audio => game.yzs_playAudio(audio), startAudio);
+				},
 			},
 			start: {
 				priority: 351,
@@ -5686,52 +5731,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			}
 		},
 		async content(event, trigger, player) {
-			if (event.cost_data == "phaseDraw") {
-				let audio = "ext:一中杀/audio/skill/yzs_TheWorld.mp3";
-				game.broadcastAll((player, audio) => {
-					game.yzs_playAudio(audio);
-				}, player, audio);
-				setTimeout(() => {
-					audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(3 * Math.random()) + ".mp3"
-					game.broadcastAll((audio) => {
-						game.yzs_playAudio(audio);
-					}, audio);
-				}, 1500)
-			} else {
-				let audio = "ext:一中杀/audio/skill/yzs_TheWorld"+Math.ceil(6*Math.random())+".mp3"
-				game.broadcastAll((player, audio) => {
-					_status.yzs_TheWorld = true;
-					game.yzs_playAudio(audio);
-					player.$skill("THE WORLD", "legend", "fire");
-					lib.skill.yzs_TheWorld.Effect(player);
-				}, player, audio);
-				await new Promise(r => setTimeout(r, 5000))
-				audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_start" + Math.ceil(8 * Math.random()) + ".mp3"
-				game.broadcastAll((audio) => {
-					game.yzs_playAudio(audio);
-				}, audio);
-				player
-					.when("dieBefore")
-					.filter(() => _status.yzs_TheWorld)
-					.then((trigger) => {
-						game.broadcastAll(() => {
-							if (!_status.yzs_TheWorld) return;
-							_status.yzs_TheWorld = false;
-							lib.skill.yzs_TheWorld.clearEffect();
-							// 清理本技能的 CSS 覆盖层
-							game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
-							//↑播放时停结束的语音
-							setTimeout(() => {
-								if (_status.yzsTheWorldEffect?.sources.size || _status.over) return;
-								var music = lib.config.background_music;
-								if (music && music != "music_off") ui.backgroundMusic.play();
-							}, 2000)
-							//↑播放背景音乐
-						});
-					});
-			}
 			const next = player.insertPhase("yzs_TheWorld");
-			next.set("phaseList", [event.cost_data+"|yzs_TheWorld"]);
+			next.set("yzsTheWorldPhase", event.cost_data);
+			next.set("phaseList", [event.cost_data + "|yzs_TheWorld"]);
 		}
 	},
 	yzs_TheWorld_buff: {
@@ -5791,14 +5793,25 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			end: {
 				priority: 4124,
 				forced: true,
-				forceDie:true,
+				forceDie: true,
+				forceOut: true,
 				popup: false,
 				trigger: {
-					global: "phaseAfter",
+					player: ["phaseAfter", "dieBefore"],
+				},
+				filter(event, player) {
+					if (event.name === "die") return _status.yzs_TheWorld === player;
+					return event.skill === "yzs_TheWorld";
 				},
 				async content(event, trigger, player) {
+					if (event.triggername === "dieBefore") {
+						lib.skill.yzs_TheWorld.endTimeStop(player);
+						return;
+					}
+					// 正常结算后，回合退出时不再重复播放结束特效或结算伤害。
+					if (!player.hasSkill("yzs_TheWorld_buff")) return;
 					player.removeSkill("yzs_TheWorld_buff");
-					if (_status.yzs_TheWorld) {
+					if (_status.yzs_TheWorld === player) {
 						if (!game.hasPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1") >= cur.hp)) {
 							let audio = "ext:一中杀/audio/skill/yzs_TheWorld_buff_end.mp3"
 							game.broadcastAll((audio) => {
@@ -5822,20 +5835,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						}
 						await new Promise(r => setTimeout(r, 2000))
 					}
-					game.broadcastAll(() => {
-						if (!_status.yzs_TheWorld) return;
-						_status.yzs_TheWorld = false;
-						lib.skill.yzs_TheWorld.clearEffect();
-						// 清理本技能的 CSS 覆盖层
-						game.yzs_playAudio("ext:一中杀/audio/skill/TheWorldExit.mp3");
-						//↑播放时停结束的语音
-						setTimeout(() => {
-							if (_status.yzsTheWorldEffect?.sources.size || _status.over) return;
-								var music = lib.config.background_music;
-							if (music && music != "music_off") ui.backgroundMusic.play();
-						}, 2000)
-						//↑播放背景音乐
-					});
+					lib.skill.yzs_TheWorld.endTimeStop(player);
 					for (let target of game.filterPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1"))) {
 						let num = target.countMark("yzs_TheWorld_buff_damage1");
 						target.removeMark("yzs_TheWorld_buff_damage1", num, false);

@@ -1942,60 +1942,32 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 			}, player);
 			player.$damagepop(num, "wood");
 			//game.log(player, "回复了" + get.cnNumber(num) + "点体力");
-			await player.changeHp(num, false);
+			let str = "";
+			if (event.num > 0) str += "回复了" + get.cnNumber(num) + "点体力";
+			if (event.num > 0 && event.overflow > 0) str += ",";
+			if (event.overflow > 0) str += "溢出了" + get.cnNumber(event.overflow) + "点体力";
+			if (str != "") game.log(player, str);
+
+			if (num > 0) await player.changeHp(num, false);
+			else {
+				if (_status.dying.includes(player) && player.hp > player.storage.minHp_yzs) {
+					_status.dying.remove(player);
+					game.broadcast((list) => {
+						_status.dying = list;
+					}, _status.dying);
+					let evt = event.getParent("_save");
+					if (evt && evt.finish) {
+						evt.finish();
+					}
+					evt = event.getParent("dying");
+					if (evt && evt.finish) {
+						evt.finish();
+					}
+				}
+			}
 		} else {
 			event._triggered = null;
 		}
-		let str = "";
-		if (event.num > 0) str += "回复了" + get.cnNumber(num) + "点体力";
-		if (event.num > 0 && event.overflow > 0) str += ",";
-		if (event.overflow > 0) str += "溢出了" + get.cnNumber(event.overflow) + "点体力";
-		if (str != "") game.log(player, str);
-	};
-	lib.element.content.changeHp = async function (event) {
-		let { overflow } = event.getParent();
-		if (typeof overflow!="number") overflow = 0;
-		let { player, num } = event;
-		game.getGlobalHistory().changeHp.push(event);
-		if (num < 0 && player.hujia > 0 && event.getParent().name == "damage" && !player.hasSkillTag("nohujia") && !event.getParent().nohujia) {
-			event.hujia = Math.min(-num, player.hujia);
-			event.getParent().hujia = event.hujia;
-			event.num += event.hujia;
-			player.changeHujia(-event.hujia).type = "damage";
-		}
-		num = event.num;
-		player.hp += num;
-		if (isNaN(player.hp)) {
-			player.hp = 0;
-		}
-		if (player.hp > player.maxHp) {
-			player.hp = player.maxHp;
-		}
-		player.update();
-		if (event.popup !== false) {
-			player.$damagepop(num, "water");
-		}
-		var minHp = player.storage.minHp_yzs || 0;
-		if(_status.dying.includes(player) && player.hp > minHp && (num > 0||overflow>0)) {
-			_status.dying.remove(player);
-			game.broadcast(function (list) {
-				_status.dying = list;
-			}, _status.dying);
-			var evt = event.getParent("_save");
-			if (evt && evt.finish) {
-				evt.finish();
-			}
-			evt = event.getParent("dying");
-			if (evt && evt.finish) {
-				evt.finish();
-			}
-		} else if (player.hp > minHp && (num > 0 || overflow > 0)) {
-			evt = event.getParent("dying");
-			if (evt && evt.finish && evt.player == player) {
-				evt.finish();
-			}
-		}
-		await event.trigger("changeHp");
 	};
 	lib.element.content.loseMaxHp = async function (event) {
 		const { player, num } = event;
@@ -2718,6 +2690,32 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 		return player;
 	}
 
+	// 只有主机结算熔断，客户端同步剩余回合和领域的清理。
+	game.yzs_setDomainCount = function (count) {
+		game.broadcastAll(remaining => {
+			_status._yzsDomainCount = remaining;
+			if (remaining > 0) return;
+			if (ui.domain) ui.domain.destroy();
+			else if (_status._yzsDomain) game.removeGlobalSkill(_status._yzsDomain + "_skill");
+			delete ui.domain;
+			delete _status._yzsDomain;
+			delete _status._yzsDomainPlayer;
+		}, Math.max(0, count));
+	};
+	game.yzs_domainBurnout = function (target) {
+		if (!target?.isAlive()) return;
+		// 读取当前持有的技能，包含后天获得的领域技，排除装备和内部规则。
+		const skills = target.getSkills(null, false).filter(skill => {
+			const info = lib.skill[skill];
+			if (!info || info.charlotte || info.equipSkill) return false;
+			if (info.domain) return true;
+			if (!get.skillInfoTranslation(skill, target)) return false;
+			return !get.skillCategoriesOf(skill, target).some(type => lib.skill.AiSi_yzs.bannedType.includes(type));
+		});
+		target.tempBanSkill(skills, { player: "phaseEnd" });
+		game.log(target, "陷入了术式熔断");
+	};
+
 	//领域展开
 	lib.element.player.yzs_ExpandDomain = function () {
 		var next = game.createEvent("yzs_ExpandDomain", false);
@@ -2825,50 +2823,29 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 			event.finalWinner = list.filter(i => i.num == max).map(i => i.player);
 			event.num = max;
 
-			let num = event.num;
-			let counts = list.map(i => i.num);
-
-			// 仅保留与当前最大强度不同的数字
-			counts = counts.filter(i => i != num);
-
-			// 加入当前已存在的领域回合数（需保证为数字）
-			if (typeof _status._yzsDomainCount === 'number' && Number.isFinite(_status._yzsDomainCount)) {
-				counts.push(_status._yzsDomainCount);
+			const previousOwner = _status._yzsDomainPlayer;
+			const previousCount = Number.isFinite(_status._yzsDomainCount) ? _status._yzsDomainCount : 0;
+			// 同时抵消旧领域和其他参战者。最高并列时，第二名也等于最高值。
+			const num = max - Math.max(previousCount, list[1]?.num || 0);
+			const settleBurnout = () => {
+				const participants = new Set(event.ExpandPlayerList);
+				if (previousOwner) participants.add(previousOwner);
+				// 结算后仍拥有领域的角色（包括守住旧领域的主人）不熔断。
+				participants.delete(_status._yzsDomainPlayer);
+				for (const target of participants) game.yzs_domainBurnout(target);
+			};
+			if (event.ExpandPlayerList.length > 1) {
+				game.log(event.ExpandPlayerList, "展开了领域对拼，", num > 0 ? `胜者为 ${get.translation(event.finalWinner[0])}` : "没有胜者");
 			}
-
-			let count = counts.length ? Math.max(...counts) : 0;
-			// 二次保证：如果 Math.max 仍得出 -Infinity 或 NaN，统一归零
-			if (!Number.isFinite(count)) count = 0;
-
-			if (num <= count) {
-				game.broadcastAll((decrement) => {
-					_status._yzsDomainCount -= decrement;
-					if (_status._yzsDomainCount > 0) return;
-					if (ui.domain) {
-						ui.domain.destroy();
-					} else {
-						node.classList.add("hidden");
-						document.body.insertBefore(node, ui.window);
-						ui.refresh(node);
-						node.classList.remove("hidden");
-					}
-					delete ui.domain;
-					_status._yzsDomainCount = 0;
-					delete _status._yzsDomain;
-					delete _status._yzsDomainPlayer;
-				}, event.num);
-				if (event.before) game.log(event.finalWinner, `抵消了${event.num}个回合的${get.translation(event.before)}`);
+			if (num <= 0) {
+				if (event.before) {
+					game.yzs_setDomainCount(previousCount - max);
+					game.log(event.finalWinner, `抵消了${Math.min(max, previousCount)}个回合的${get.translation(event.before)}`);
+				}
+				settleBurnout();
 				event.result = { bool: false, domain: event.domain, before: event.before };
 				return;
 			}
-
-			num -= count;
-			if (!event.domain) return;
-
-			if (event.ExpandPlayerList.length > 1) {
-				game.log(event.ExpandPlayerList, "展开了领域对拼，", event.finalWinner.length > 1 ? `没有胜者` : `胜者为 ${get.translation(event.finalWinner[0])}`);
-			}
-			if (event.finalWinner.length > 1) return;
 
 			event.finalPlayer = event.finalWinner[0];
 			if (event.ExpandPlayerMap.get(event.finalPlayer).domain) {
@@ -2970,15 +2947,7 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 			);
 			await game.addGlobalSkill(event.domainskill);
 
-			for (const target of event.ExpandPlayerList) {
-				if (event.finalPlayer == target) continue;
-				let skills = lib.character[target.name][3].filter(skill => {
-					const categories = get.skillCategoriesOf(skill, target);
-					return (!categories.some(type => lib.skill.AiSi_yzs.bannedType.includes(type)) || lib.skill[skill].domain) && target.hasSkill(skill);
-				});
-				target.tempBanSkill(skills, { player: "phaseEnd" })
-				game.log(target, "陷入了术式熔断")
-			}
+			settleBurnout();
 
 			if (lib.skill[event.domainskill + "_instant"]) event.finalPlayer.useSkill(event.domainskill + "_instant", false)
 			await event.trigger("yzs_ExpandDomainEnd")
