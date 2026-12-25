@@ -5330,70 +5330,68 @@ const skills = {
 						await new Promise(r => setTimeout(r, 1000))
 						player.$fullscreenpop("是五条悟赢了！", "thunder")
 					}
-					if (player.hasSkill("wuxiaxianshushi_yzs_ban")) {
-						let result = await player.chooseButtonTarget()
-							.set("createDialog", [
-								`通过魔虚罗对无下限的适应，你已习得空间斩<br>你可立下束缚，立即发动一次【捌】。若全选，本次直接击杀目标`,
+					let result = await player.chooseButtonTarget()
+						.set("createDialog", [
+							`通过魔虚罗对无下限的适应，你已习得空间斩<br>你可立下束缚，立即发动一次【捌】。若全选，本次直接击杀目标`,
+							[
 								[
-									[
-										[1, "此后【解】仅能指定距离1的角色-》本次造成伤害翻倍"],
-										[2, "此后【捌】有距离限制-》本次【捌】不可响应"],
-									],
-									"textbutton",
+									[1, "此后【解】仅能指定距离1的角色-》本次造成伤害翻倍"],
+									[2, "此后【捌】有距离限制-》本次【捌】不可响应"],
 								],
-							])
-							.set("selectButton", [1, Infinity])
-							.set("filterButton", function (button) {
-								return true;
-							})
-							.set("complexSelect", true)
-							.set("filterTarget", (card, player, target) => {
-								if (player == target) return false;
-								if (target.hasSkill("hidden_yzs")) return false;
-								return player.canUse({ name: "sha", isCard: true, storage: { ba_yzs: 1 } }, target, false);
-							})
-							.set("ai1", button => {
-								const player = get.player();
-								const tough = game.hasPlayer(t => t != player && get.attitude(player, t) < 0 && !t.hasSkill("hidden_yzs") &&
-									(t.hp + t.hujia > 2 || t.name == "GojoSatoru_yzs") && player.canUse({ name: "sha", isCard: true, storage: { ba_yzs: 1 } }, t, false));
-								if (tough) return 2;
-								return button.link == 1 ? 1 : 0;
-							})
-							.set("ai2", target => {
-								const player = get.player();
-								const att = get.attitude(player, target);
-								if (att >= 0) return 0;
-								if (ui.selected.buttons.length == 2) return -att * (target.hp + target.hujia + (target.name == "GojoSatoru_yzs" ? 5 : 0));
-								return get.damageEffect(target, player, player) * (target.hp <= 2 ? 1.5 : 1);
-							})
-							.forResult();
-						if (result?.bool && result.targets?.length && result.links?.length) {
-							let target = result.targets[0];
-							let jie = result.links.includes(1);
-							let ba = result.links.includes(2);
-							if (jie) {
-								player.addMark("jie_yzs_weaken", 1, false)
-							}
-							if (ba) {
-								player.addMark("ba_yzs_weaken", 1, false)
-							}
-							if (jie && ba) {
-								game.trySkillAudio("ba_yzs")
-								target.playEffectOL(lib.skill.ba_yzs.Effect);
-								await new Promise(r => setTimeout(r, 3000))
-								await target.die({ source: player });
-							} else {
-								const card = new lib.element.VCard({
-									name: "sha",
-									isCard: true,
-									storage: {
-										ba_yzs: jie ? 2 : 1,
-									}
-								});
-								let next = player.useCard(card, target, false);
-								next.directHit = [target];
-								await next;
-							}
+								"textbutton",
+							],
+						])
+						.set("selectButton", [1, Infinity])
+						.set("filterButton", function (button) {
+							return true;
+						})
+						.set("complexSelect", true)
+						.set("filterTarget", (card, player, target) => {
+							if (player == target) return false;
+							if (target.hasSkill("hidden_yzs")) return false;
+							return player.canUse({ name: "sha", isCard: true, storage: { ba_yzs: 1 } }, target, false);
+						})
+						.set("ai1", button => {
+							const player = get.player();
+							const tough = game.hasPlayer(t => t != player && get.attitude(player, t) < 0 && !t.hasSkill("hidden_yzs") &&
+								(t.hp + t.hujia > 2 || t.name == "GojoSatoru_yzs") && player.canUse({ name: "sha", isCard: true, storage: { ba_yzs: 1 } }, t, false));
+							if (tough) return 2;
+							return button.link == 1 ? 1 : 0;
+						})
+						.set("ai2", target => {
+							const player = get.player();
+							const att = get.attitude(player, target);
+							if (att >= 0) return 0;
+							if (ui.selected.buttons.length == 2) return -att * (target.hp + target.hujia + (target.name == "GojoSatoru_yzs" ? 5 : 0));
+							return get.damageEffect(target, player, player) * (target.hp <= 2 ? 1.5 : 1);
+						})
+						.forResult();
+					if (result?.bool && result.targets?.length && result.links?.length) {
+						let target = result.targets[0];
+						let jie = result.links.includes(1);
+						let ba = result.links.includes(2);
+						if (jie) {
+							player.addMark("jie_yzs_weaken", 1, false)
+						}
+						if (ba) {
+							player.addMark("ba_yzs_weaken", 1, false)
+						}
+						if (jie && ba) {
+							game.trySkillAudio("ba_yzs")
+							target.playEffectOL(lib.skill.ba_yzs.Effect);
+							await new Promise(r => setTimeout(r, 3000))
+							await target.die({ source: player });
+						} else {
+							const card = new lib.element.VCard({
+								name: "sha",
+								isCard: true,
+								storage: {
+									ba_yzs: jie ? 2 : 1,
+								}
+							});
+							let next = player.useCard(card, target, false);
+							next.directHit = [target];
+							await next;
 						}
 					}
 
@@ -5603,6 +5601,7 @@ const skills = {
 	},
 	// 独立获得的技能和记录不依附于十种影法术，换为两面宿傩后继续生效。
 	shushikuozhang_yzs: {
+		nobracket:true,
 		locked: true,
 		fixed: true,
 		marktext: "扩",

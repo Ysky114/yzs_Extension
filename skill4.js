@@ -1998,7 +1998,7 @@ const skills = {
 						if (get.is.damageCard(card)) {
 							return false;
 						}
-						let target = get.event().target
+						const { player, target } = get.event();
 						if (!game.checkMod(card, player, target, "unchanged", "playerEnabled", player)) return false;
 						if (!game.checkMod(card, player, target, "unchanged", "targetEnabled", target)) return false;;
 						return lib.filter.filterCard.apply(this, arguments);

@@ -6,6 +6,8 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
+// 单独加载特效，更新中断缺失脚本时不阻塞整个扩展。
+import("./func/sixSouls.js").catch(error => console.warn("六魂特效加载失败", error));
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//神秘术
@@ -3020,7 +3022,7 @@ const skills = {
 				sourceSkill: "SixSouls_yzs",
 				mod: {
 					maxHandcard: function (player, num) {
-						return num + player.hasSkill("SixSouls_yzs") ? 8 : 4;
+						return num + (player.hasSkill("SixSouls_yzs") ? 8 : 4);
 					},
 				},
 			},
@@ -3132,8 +3134,43 @@ const skills = {
 		}
 	},
 	SSF_Nightmare_yzs: {
+		soulAvatar(player) {
+			return player.name2 === "SixSoulsFlowey_yzs" && player.node.avatar2 || player.node.avatar;
+		},
+		startSouls(player, defeat) {
+			if (_status.over || !player?.isConnected || !customElements.get("yzs-soul-orbit")) return;
+			player._yzsSoulOrbit?.remove();
+			const layer = document.createElement("yzs-soul-orbit");
+			const arena = ui.arena;
+			const portrait = lib.skill.SSF_Nightmare_yzs.soulAvatar(player);
+			// 挂在 body 外，避免游戏缩放或变色时再次影响灵魂。
+			document.documentElement.appendChild(layer);
+			layer.setup(portrait?.getBoundingClientRect().width ? portrait : player, document.body, lib.assetURL + "extension/一中杀/image/", defeat);
+			player._yzsSoulOrbit = layer;
+			layer.started = performance.now();
+			const tick = now => {
+				const ms = Math.max(0, now - layer.started);
+				const finished = defeat ? ms >= Math.min(layer.fadeAt, 25000) + 1500 : ms >= layer.releaseAt + 1050;
+				if (finished || _status.over || !arena?.isConnected || !player.isConnected || !layer.isConnected) {
+					layer.remove();
+					if (player._yzsSoulOrbit === layer) delete player._yzsSoulOrbit;
+					return;
+				}
+				layer.draw(ms);
+				layer.frame = requestAnimationFrame(tick);
+			};
+			layer.frame = requestAnimationFrame(tick);
+		},
+		endSouls(player, defeat) {
+			const layer = player?._yzsSoulOrbit;
+			if (!layer || layer.defeat !== defeat) return;
+			const elapsed = performance.now() - layer.started;
+			if (defeat) layer.fadeAt = elapsed;
+			// 极速模式下也先让六魂到达中央，正常结算则一直旋转到最后一张牌摸完。
+			else layer.releaseAt = Math.max(2700, elapsed);
+		},
 		global: "SSF_Nightmare_yzs_call",
-		group: ["rg_treasure","SSF_Nightmare_yzs_dieAfter", "SSF_Nightmare_yzs_check", "SSF_Nightmare_yzs_damage", "SSF_Nightmare_yzs_sound", "SSF_Nightmare_yzs_start", "SSF_Nightmare_yzs_nodie", "SSF_Nightmare_yzs_maxdamage", "SSF_Nightmare_yzs_adddamage", "SSF_Nightmare_yzs_phase"],
+		group: ["SSF_Nightmare_yzs_dieAfter", "SSF_Nightmare_yzs_check", "SSF_Nightmare_yzs_damage", "SSF_Nightmare_yzs_sound", "SSF_Nightmare_yzs_start", "SSF_Nightmare_yzs_nodie", "SSF_Nightmare_yzs_maxdamage", "SSF_Nightmare_yzs_adddamage", "SSF_Nightmare_yzs_phase"],
 		subSkill: {
 			dieAfter: {
 				priority: 1312,
@@ -3376,7 +3413,8 @@ const skills = {
 							game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_damage3.MP3");
 						}, 6000);
 						setTimeout(function () {
-							if (player.node.avatar) game.yzs_setBackgroundImage(player.node.avatar, "extension/一中杀/image/SSF_Nightmare_yzs_final.png");
+							const avatar = lib.skill.SSF_Nightmare_yzs.soulAvatar(player);
+							if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SSF_Nightmare_yzs_final.png");
 						}, 17000);
 					}, player);
 					await new Promise(r => setTimeout(r, 17000))
@@ -3385,7 +3423,8 @@ const skills = {
 					await player.recover(player.maxHp - player.hp);
 					game.broadcastAll((player) => {
 						setTimeout(function () {
-							if (player.node.avatar) game.yzs_setBackgroundImage(player.node.avatar, "extension/一中杀/image/SSF_Nightmare_yzs_final2.png");
+							const avatar = lib.skill.SSF_Nightmare_yzs.soulAvatar(player);
+							if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SSF_Nightmare_yzs_final2.png");
 						}, 3000);
 					}, player);
 					await new Promise(r => setTimeout(r, 3000))
@@ -3495,165 +3534,31 @@ const skills = {
 					setTimeout(function () {
 						player.$fullscreenpop("停！！！！！！！")
 					}, 32500);
-					game.broadcastAll((player) => {
-						setTimeout(function () {
-							game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_final_flash.MP3");
-							let flash = document.createElement('div');
-							flash.style.cssText = `
-							position: fixed;
-							top: 0;
-							left: 0;
-							width: 100%;
-							height: 100%;
-							background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.4) 100%);
-							z-index: 999999;
-							pointer-events: none;
-							opacity: 0;
-							animation: fullFlash 0.5s ease-out;
-						`;
-							let style = document.createElement('style');
-							style.textContent = `
-							@keyframes fullFlash {
-								0% { 
-									opacity: 0;
-									filter: blur(0px);
-								}
-								15% { 
-									opacity: 1;
-									filter: blur(5px);
-								}
-								30% { 
-									opacity: 0.8;
-									filter: blur(3px);
-								}
-								100% { 
-									opacity: 0;
-									filter: blur(10px);
-								}
-							}
-						`;
-							document.head.appendChild(style);
-							document.body.appendChild(flash);
-							setTimeout(() => {
-								if (flash.parentNode) flash.parentNode.removeChild(flash);
-								if (style.parentNode) style.parentNode.removeChild(style);
-							}, 500);
-						}, 14000);
-						setTimeout(function () {
-							game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_final_flash2.MP3");
-							if (player.node.avatar) game.yzs_setBackgroundImage(player.node.avatar, "extension/一中杀/image/SSF_Nightmare_yzs.gif");
-							// 振动效果
-							const styleId = 'player-shake-style';
-							let style = document.createElement('style');
-							style.id = styleId;
-							style.textContent = `
-								@keyframes playerShake {
-									0%, 100% { transform: translateX(0); }
-									25% { transform: translateX(-8px); }
-									50% { transform: translateX(8px); }
-									75% { transform: translateX(-8px); }
-								}
-								.player-shaking {
-									animation: playerShake 0.4s ease-in-out 100;
-								}
-							`;
-							document.head.appendChild(style);
-
-							player.classList.add('player-shaking');
-
-							setTimeout(() => {
-								game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/SSF_Nightmare_yzs_phase.png');
-								player.classList.remove('player-shaking');
-								if (style.parentNode) {
-									style.parentNode.removeChild(style);
-								}
-							}, 14500);
-							let flash = document.createElement('div');
-							flash.style.cssText = `
-							position: fixed;
-							top: 0;
-							left: 0;
-							width: 100%;
-							height: 100%;
-							background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.4) 100%);
-							z-index: 999999;
-							pointer-events: none;
-							opacity: 0;
-							animation: fullFlash 0.5s ease-out;
-						`;
-							style = document.createElement('style');
-							style.textContent = `
-							@keyframes fullFlash {
-								0% { 
-									opacity: 0;
-									filter: blur(0px);
-								}
-								15% { 
-									opacity: 1;
-									filter: blur(5px);
-								}
-								30% { 
-									opacity: 0.8;
-									filter: blur(3px);
-								}
-								100% { 
-									opacity: 0;
-									filter: blur(10px);
-								}
-							}
-						`;
-							document.head.appendChild(style);
-							document.body.appendChild(flash);
-							setTimeout(() => {
-								if (flash.parentNode) flash.parentNode.removeChild(flash);
-								if (style.parentNode) style.parentNode.removeChild(style);
-							}, 500);
-						}, 23500);
-						setTimeout(function () {
-							// 创建白色遮罩层
-							let whiteOverlay = document.createElement('div');
-							whiteOverlay.id = 'screen-white-overlay';
-
-							// 设置初始样式
-							whiteOverlay.style.cssText = `
-							position: fixed;
-							top: 0;
-							left: 0;
-							width: 100%;
-							height: 100%;
-							background: rgba(255, 255, 255, 0);
-							z-index: 999999;
-							pointer-events: none;
-							transition: background 4s ease-in-out;
-						`;
-
-							// 添加到页面
-							document.body.appendChild(whiteOverlay);
-
-							// 开始变白
-							setTimeout(() => {
-								whiteOverlay.style.background = 'rgba(255, 255, 255, 1)';
-
-								// 一段时间后恢复
-								setTimeout(() => {
-									whiteOverlay.style.background = 'rgba(255, 255, 255, 0)';
-
-									// 完全透明后移除元素
-									setTimeout(() => {
-										if (whiteOverlay.parentNode) {
-											whiteOverlay.parentNode.removeChild(whiteOverlay);
-										}
-									}, 2000);
-								}, 5000); // 保持白色3秒
-							}, 100);
-						}, 33500);
+					// 沿用火杀后的台词时间轴。第 14 秒离体，第 23.5 秒失控，第 38 秒在白屏中换将。
+					await new Promise(resolve => setTimeout(resolve, 14000));
+					game.broadcastAll(current => {
+						game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_final_flash.MP3");
+						lib.skill.SSF_Nightmare_yzs.startSouls(current, true);
 					}, player);
-					await new Promise(r => setTimeout(r, 38000))
-					await player.loseToDiscardpile(player.getCards("hej"));
-					player.hp = 1;
-					player.maxHp = 4;
-					player.update();
-					await player.changeCharacter(["FailedFlowey_yzs"], false)
+					try {
+						await new Promise(resolve => setTimeout(resolve, 9500));
+						game.broadcastAll(current => {
+							game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_final_flash2.MP3");
+							const avatar = lib.skill.SSF_Nightmare_yzs.soulAvatar(current);
+							if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SSF_Nightmare_yzs.gif");
+						}, player);
+						await new Promise(resolve => setTimeout(resolve, 14500));
+						game.broadcastAll(() => {
+							game.yzs_setBackgroundImage(ui.background, "extension/一中杀/image/background/SSF_Nightmare_yzs_phase.png");
+						});
+						await player.loseToDiscardpile(player.getCards("hej"));
+						player.hp = 1;
+						player.maxHp = 4;
+						player.update();
+						await player.changeCharacter(["FailedFlowey_yzs"], false);
+					} finally {
+						game.broadcastAll(current => lib.skill.SSF_Nightmare_yzs.endSouls(current, true), player);
+					}
 
 				},
 			},
@@ -3669,6 +3574,7 @@ const skills = {
 				prompt: "是否大声求救？",
 				prompt2: "已死亡的角色可以令你恢复1点体力并摸1张牌，所有角色彼此之间只能拯救一次！",
 				filter(event, player) {
+					if (game.hasPlayer(target => target.countMark("SSF_Nightmare_yzs_nodie_ban"))) return false;
 					if (player.hasSkill("SSF_Nightmare_yzs")) return false;
 					let players = game.dead;
 					if (player.storage.SSF_determination_yzs_call && player.storage.SSF_determination_yzs_call.length) players = players.filter(p => !player.storage.SSF_determination_yzs_call.includes(p));
@@ -3722,8 +3628,10 @@ const skills = {
 				},
 				async content(event, trigger, player) {
 					trigger.cancel();
+					if (player.countMark("SSF_Nightmare_yzs_nodie_ban")) return 
 					if (player.countMark("Finale_yzs") && player.hp <= 0) {
-						await player.addSkill("SSF_Nightmare_yzs_final")
+						player.addMark("SSF_Nightmare_yzs_nodie_ban",1,false)
+						await player.addSkill("SSF_Nightmare_yzs_final");
 						await player.useSkill("SSF_Nightmare_yzs_anime");
 					}
 				}
@@ -3860,75 +3768,37 @@ const skills = {
 
 					if (_status.SixSouls_yzs?.length > 5) {
 						//进入二阶段Finale
-						player.addMark("Finale_yzs", false);
-						game.broadcastAll(() => {
+						player.addMark("Finale_yzs", 1, false);
+						game.broadcastAll(current => {
 							_status.tempMusic = `ext:一中杀/audio/Finale.mp3`;
 							game.yzs_playBackgroundMusic();
-						});
-						var targets = game.filterPlayer(current => current != player);
-						//耐心
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_patience_test.png");
+							lib.skill.SSF_Nightmare_yzs.startSouls(current, false);
 						}, player);
-						player.$fullscreenpop("*你感到耐心浸润着心智")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
+						const targets = game.filterPlayer(current => current !== player);
+						const blessings = [
+							["patience", "*你感到耐心浸润着心智"],
+							["courage", "*你感到勇气贯穿了脊梁"],
+							["honesty", "*你感到正直依附在双肩"],
+							["perseverance", "*你感到毅力振奋了躯干"],
+							["kindness", "*你感到仁慈涌进了心灵"],
+							["justice", "*你感到正义充斥着双拳"],
+						];
+						try {
+							for (const [name, line] of blessings) {
+								game.broadcastAll((current, name) => {
+									const avatar = lib.skill.SSF_Nightmare_yzs.soulAvatar(current);
+									if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SixSouls_yzs_" + name + "_test.png");
+								}, player, name);
+								player.$fullscreenpop(line);
+								for (const target of targets) {
+									if (target.hp < target.maxHp) await target.recover();
+									await target.draw();
+								}
+								await game.delayx();
+							}
+						} finally {
+							game.broadcastAll(current => lib.skill.SSF_Nightmare_yzs.endSouls(current, false), player);
 						}
-						await game.delayx();
-						//勇气
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_courage_test.png");
-						}, player);
-						player.$fullscreenpop("*你感到勇气贯穿了脊梁")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
-						}
-						await game.delayx();
-						//诚实
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_honesty_test.png");
-						}, player);
-						player.$fullscreenpop("*你感到正直依附在双肩")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
-						}
-						await game.delayx();
-						//毅力
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_perseverance_test.png");
-						}, player);
-						player.$fullscreenpop("*你感到毅力振奋了躯干")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
-						}
-						await game.delayx();
-						//仁慈
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_kindness_test.png");
-						}, player);
-						player.$fullscreenpop("*你感到仁慈涌进了心灵")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
-						}
-						await game.delayx();
-						//正义
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_justice_test.png");
-						}, player);
-						player.$fullscreenpop("*你感到正义充斥着双拳")
-						for (let target of targets) {
-							if (target.hp < target.maxHp) await target.recover();
-							else await target.draw();
-						}
-						await game.delayx();
-						game.broadcastAll((current) => {
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SixSouls_yzs_justice_test.png");
-						}, player);
 						player.$fullscreenpop("*你充满了决心！")
 						for (let target of targets) {
 							await target.changeHujia(1);
@@ -3936,7 +3806,8 @@ const skills = {
 						await game.delayx();
 						game.broadcastAll((current) => {
 							game.yzs_playAudio("ext:一中杀/audio/skill/SSF_Nightmare_yzs_phase.MP3");
-							if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SSF_Nightmare_yzs_phase.gif");
+							const avatar = lib.skill.SSF_Nightmare_yzs.soulAvatar(current);
+							if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SSF_Nightmare_yzs_phase.gif");
 							var imagePath = lib.assetURL + "/extension/一中杀/image/background/SSF_Nightmare_yzs_phase.png";
 							var duration = 1200;
 
@@ -3969,7 +3840,7 @@ const skills = {
 
 							setTimeout(function () {
 								game.yzs_setBackgroundImage(ui.background, 'extension/一中杀/image/background/SSF_Nightmare_yzs.jpg');
-								if (current.node.avatar) game.yzs_setBackgroundImage(current.node.avatar, "extension/一中杀/image/SSF_Nightmare_yzs.gif");
+								if (avatar) game.yzs_setBackgroundImage(avatar, "extension/一中杀/image/SSF_Nightmare_yzs.gif");
 								img.style.opacity = 0;
 								setTimeout(function () {
 									if (img.parentNode) {
@@ -4023,6 +3894,7 @@ const skills = {
 		},
 	},
 	BossRule_yzs: {
+		group: ["rg_treasure"],
 		nopop:true,
 		priority: -1314,
 	//	forceDie: true,

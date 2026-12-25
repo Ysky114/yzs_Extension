@@ -4852,49 +4852,35 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		async chooseSkill(player, characters, used) {
 			const info = lib.skill.yzs_chaorenshushi;
-			while (player.isIn()) {
-				const data = characters.map(name => [name, info.getSkills([name], player, used)]);
-				if (!data.some(item => item[1].length)) return null;
-				const result = await player.chooseButton([
-					"超人术式：选择一张角色牌，再选择获得其一个技能",
-					[data, info.$createButton],
-				], true)
-					.set("characterSkills", Object.fromEntries(data))
-					.set("filterButton", button => get.event().characterSkills[button.link]?.length > 0)
-					.set("ai", button => Math.max(0, ...get.event().characterSkills[button.link].map(skill =>
-						get.skillRank(skill, get.player() === _status.currentPhase ? "in" : "out"))))
-					.forResult();
-				const character = result.links?.[0];
-				if (!result.bool || !characters.includes(character) || !player.isIn()) return null;
-				const choices = info.getSkills([character], player, used);
-				if (!choices.length) continue;
-				const result2 = await player.chooseControl(choices, "返回")
-					.set("characterCards", data)
-					.set("chosenCharacter", character)
-					.set("dialog", [
-						"超人术式：选择获得一个技能，直至本回合结束",
-						[function (dialog) {
-							const event = get.event();
-							dialog.add([event.characterCards, lib.skill.yzs_chaorenshushi.$createButton], true);
-							for (const button of dialog.buttons) {
-								button.classList.add(button.link === event.chosenCharacter ? "selectedx" : "unselectable");
-							}
-						}, "handle"],
-					])
-					.set("ai", () => {
-						const event = get.event();
-						const skills = event.controls.filter(skill => skill !== "返回");
-						const type = get.player() === _status.currentPhase ? "in" : "out";
-						return skills.sort((a, b) => get.skillRank(b, type) - get.skillRank(a, type))[0];
-					})
-					.forResult();
-				if (result2.control === "返回") continue;
-				if (player.isIn() && info.getSkills([character], player, used).includes(result2.control)) {
-					return { character, skill: result2.control };
-				}
-				return null;
-			}
-			return null;
+			const data = characters.map(name => [name, info.getSkills([name], player, used)]);
+			const cards = data.flatMap(([name, skills]) => skills.map(skill => [skill, name]));
+			if (!player.isIn() || !cards.length) return null;
+
+			// 角色牌和技能牌共用一次选择与倒计时，取消已选角色即可重新选将。
+			const result = await player.chooseButton([
+				"超人术式：选将后选择技能，再点已选武将可重选",
+				[data, info.$createButton],
+				[cards, "skill"],
+			], true, 2, "complexSelect")
+				.set("characterSkills", Object.fromEntries(data))
+				.set("filterButton", button => {
+					const chosen = ui.selected.buttons[0]?.link;
+					if (!button.owner) return !chosen && get.event().characterSkills[button.link]?.length > 0;
+					// 原生技能牌的 owner 是所属武将，保留右键/长按查看说明。
+					const visible = button.owner === chosen;
+					button.style.display = visible ? "" : "none";
+					return visible;
+				})
+				.set("ai", button => {
+					const type = get.player() === _status.currentPhase ? "in" : "out";
+					if (button.owner) return get.skillRank(button.link, type);
+					return Math.max(...get.event().characterSkills[button.link].map(skill => get.skillRank(skill, type)));
+				})
+				.forResult();
+			const [character, skill] = result.links || [];
+			if (!result.bool || !player.isIn() || !characters.includes(character)) return null;
+			if (!info.getSkills([character], player, used).includes(skill)) return null;
+			return { character, skill };
 		},
 		async content(event, trigger, player) {
 			const skill = "yzs_chaorenshushi";
@@ -6519,6 +6505,507 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				sourceSkill: "yzs_litijidong",
 			},
 		}
+	},
+	//小花
+	yzs_weixin: {
+		Effect: (player, target) => lib.skill.yzs_weixin.playPellets(player, target),
+		playPellets(player, target) {
+			// 展开后保持扇形悬停，再由中间向两侧依次发射。下列时间均为毫秒。
+			const expand = 300, hover = 600, flight = 540, stagger = 60;
+			const firstHit = expand + hover + flight;
+			const duration = firstHit + 2 * stagger + 240;
+			lib.skill.yzs_weixin.playPixels(player, target, duration, ({ ctx, from, to, rect, ease, star, burst }) => {
+				const angle = Math.atan2(ctx.canvas.height / 2 - from.y, ctx.canvas.width / 2 - from.x);
+				const seeds = [-2, -1, 0, 1, 2].map(i => {
+					const dir = angle + i * 0.54, radius = 34 - Math.abs(i) * 2;
+					const x = Math.cos(dir) * radius, y = Math.sin(dir) * radius;
+					const launchAt = expand + hover + Math.abs(i) * stagger;
+					const path = ms => {
+						const launch = ease((ms - launchAt) / flight);
+						const spread = ease(ms / expand) * (1 - launch);
+						return [from.x + x * spread + (to.x - from.x) * launch, from.y + y * spread + (to.y - from.y) * launch];
+					};
+					return { path, hitAt: launchAt + flight };
+				});
+				return t => {
+					const ms = t * duration;
+					star(from.x, from.y, 8 * (1 - ms / expand), "#ffdf48");
+					seeds.forEach(({ path, hitAt }) => {
+						if (ms > hitAt) return;
+						for (let j = 1; j <= 4; j++) {
+							const [x, y] = path(ms - j * 18);
+							rect(x - 1, y - 1, j < 3 ? 3 : 1, j < 3 ? 3 : 1, j < 3 ? "#fff9c6aa" : "#fff9c680");
+						}
+						// 黑色阶梯轮廓和白色高光，亮色卡图上也能分辨颗粒。
+						const [x, y] = path(ms);
+						rect(x - 2, y - 4, 5, 9, "#100e16");
+						rect(x - 3, y - 2, 7, 5, "#100e16");
+						rect(x - 1, y - 3, 3, 7, "#fff");
+						rect(x - 2, y - 1, 5, 3, "#fff");
+						rect(x - 1, y + 3, 3, 1, "#bebcd2");
+					});
+					star(to.x, to.y, 9 * (1 - Math.abs(ms - firstHit - stagger) / 140), "#fff494");
+					burst(to.x, to.y, (ms - firstHit) / (duration - firstHit), "#ffe04a");
+				};
+			});
+		},
+		// 三个技能共用低分辨率画布。广播只传角色，各端按自己的座位和缩放定位。
+		playPixels(player, target, duration, setup) {
+			if (typeof document === "undefined" || !player?.isConnected || !target?.isConnected) return;
+			const avatar = player.name2 === "yzs_Flowey" ? player.node.avatar2 : player.node.avatar;
+			const bounds = (node, owner) => {
+				const r = node?.getBoundingClientRect();
+				return r?.width && r.height ? r : owner.getBoundingClientRect();
+			};
+			const a = bounds(avatar, player);
+			const b = target === player ? a : bounds(target.node.avatar, target);
+			if (!a.width || !a.height || !b.width || !b.height) return;
+			const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+			if (!ctx) return;
+			canvas.className = "yzs-flowey-fx";
+			canvas.setAttribute("aria-hidden", "true");
+			canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:99999;background:transparent";
+			// body 会被游戏缩放，死亡和调离还会给角色添加灰度、透明度。
+			document.documentElement.appendChild(canvas);
+			const box = canvas.getBoundingClientRect();
+			if (!box.width || !box.height) return canvas.remove();
+			const unit = Math.max(2, Math.round(Math.min(a.width, a.height) / 40));
+			canvas.width = Math.ceil(box.width / unit);
+			canvas.height = Math.ceil(box.height / unit);
+			ctx.imageSmoothingEnabled = false;
+			const point = r => ({
+				x: (r.left + r.width / 2 - box.left) * canvas.width / box.width,
+				y: (r.top + r.height / 2 - box.top) * canvas.height / box.height,
+				w: r.width / unit, h: r.height / unit,
+			});
+			const ease = v => {
+				v = Math.max(0, Math.min(1, v));
+				return v * v * (3 - 2 * v);
+			};
+			const rect = (x, y, w, h, color) => {
+				ctx.fillStyle = color;
+				ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+			};
+			const star = (x, y, r, color) => {
+				r = Math.round(r);
+				if (r < 1) return;
+				rect(x - r, y, 2 * r + 1, 1, color);
+				rect(x, y - r, 1, 2 * r + 1, color);
+				if (r > 2) rect(x - 1, y - 1, 3, 3, color);
+				rect(x, y, 1, 1, "#fff");
+			};
+			const burst = (x, y, t, color) => {
+				if (t < 0 || t >= 1) return;
+				for (let i = 0; i < 16; i++) {
+					const angle = i * Math.PI / 8, r = (1 - (1 - t) ** 3) * (i % 2 ? 16 : 25);
+					star(x + Math.cos(angle) * r, y + Math.sin(angle) * r, (1 - t) * (i % 2 ? 2 : 4), i % 3 ? color : "#fff");
+				}
+			};
+			const start = performance.now();
+			let frame;
+			const finish = () => {
+				clearTimeout(timer);
+				cancelAnimationFrame(frame);
+				canvas.remove();
+			};
+			const timer = setTimeout(finish, duration + 300);
+			const draw = setup({ ctx, avatar, from: point(a), to: point(b), rect, ease, star, burst });
+			const tick = now => {
+				const t = Math.max(0, (now - start) / duration);
+				if (t >= 1 || !canvas.isConnected || !player.isConnected) return finish();
+				ctx.clearRect(0, 0, canvas.width, canvas.height);
+				ctx.globalAlpha = ease((1 - t) / 0.13);
+				draw(t);
+				frame = requestAnimationFrame(tick);
+			};
+			frame = requestAnimationFrame(tick);
+		},
+		enable: "chooseToUse",
+		position: "h",
+		filterCard(card, player) {
+			return get.name(card, player) === "sha";
+		},
+		viewAs: { name: "tao", storage: { yzs_weixin: true } },
+		viewAsFilter(player) {
+			return player.countCards("h", "sha") > 0;
+		},
+		popname: true,
+		prompt: "将一张【杀】当【桃】使用，结算时可改为对目标造成伤害",
+		check(card) {
+			return 15 - get.value(card);
+		},
+		group: ["yzs_weixin_record", "yzs_weixin_tao"],
+		subSkill: {
+			record: {
+				trigger: { player: "useCardToPlayered" },
+				forced: true,
+				popup: false,
+				filter(event, player) {
+					return event.card.name === "tao" && event.card.storage?.yzs_weixin && !!event.target;
+				},
+				async content(event, trigger, player) {
+					// 按实际成为目标的次数记录，每个发动者独立计数。
+					const counts = player.storage.yzs_weixin_counts ??= {};
+					const id = trigger.target.playerid;
+					counts[id] = (counts[id] || 0) + 1;
+					player.playEffectOL(lib.skill.yzs_weixin.Effect, trigger.target);
+				},
+			},
+			tao: {
+				priority: 14,
+				trigger: { player: "taoAfter" },
+				filter(event, player) {
+					return event.card.storage?.yzs_weixin && event.target?.isIn() &&
+						!player.getStorage("yzs_weixin_tao").includes(event.target.playerid) &&
+						player.storage.yzs_weixin_counts?.[event.target.playerid] > 0;
+				},
+				async cost(event, trigger, player) {
+					const target = trigger.target;
+					const num = player.storage.yzs_weixin_counts[target.playerid];
+					const result = await player.chooseBool(
+						`伪心：是否将此【桃】改为对${get.translation(target)}造成${num+1}点伤害？此后不能再对其发动【伪心】。`
+					).set("choice", target !== player && get.attitude(player, target) < 0 && get.damageEffect(target, player, player) > 0)
+						.forResult();
+					event.result = { bool: result.bool, targets: [target], cost_data: num+1 };
+				},
+				async content(event, trigger, player) {
+					player.markAuto("yzs_weixin_tao", trigger.target.playerid);
+					player.syncStorage("yzs_weixin_tao");
+					await trigger.target.damage(event.cost_data, player);
+				},
+			},
+		},
+		mod: {
+			playerEnabled(card, player, target) {
+				if (card?.storage?.yzs_weixin && player.getStorage("yzs_weixin_tao").includes(target?.playerid)) return false;
+			},
+			cardSavable(card, player, target) {
+				if (card?.storage?.yzs_weixin && player.getStorage("yzs_weixin_tao").includes(target?.playerid)) return false;
+			},
+			aiValue(player, card, num) {
+				if (!["tao", "sha"].includes(get.name(card, player))) return;
+				const cards = player.getCards("h", c => ["tao", "sha"].includes(get.name(c, player)));
+				cards.sort((a, b) => Number(get.name(b, player) === "tao") - Number(get.name(a, player) === "tao"));
+				const index = cards.indexOf(card);
+				return Math.max(num, [6.5, 4, 3, 2][Math.min(index < 0 ? cards.length : index, 3)]);
+			},
+			aiUseful(...args) {
+				return lib.skill.yzs_weixin.mod.aiValue(...args);
+			},
+		},
+		// 静态 viewAs 由本体继承【桃】的使用与救援估值。
+		ai: {
+			threaten: 1.5,
+			save: true,
+			skillTagFilter(player, tag, target) {
+				if (tag === "save") return player.countCards("h", "sha") > 0 && !player.getStorage("yzs_weixin_tao").includes(target?.playerid);
+			},
+		},
+	},
+	yzs_qiandun: {
+		Effect: player => lib.skill.yzs_qiandun.playBurrow(player),
+		playBurrow(player) {
+			const duration = 840;
+			lib.skill.yzs_weixin.playPixels(player, player, duration, ({ avatar, from, rect, ease, star }) => {
+				const x = from.x, y = from.y + from.h / 2 - 3;
+				// 只临时移动头像，并从底部同步裁掉沉入地面的部分。结束时交还给调离样式。
+				avatar?.animate?.([
+					{ offset: 0.15, translate: "0 0", clipPath: "inset(0)", opacity: 1 },
+					{ offset: 0.61, translate: "0 100%", clipPath: "inset(0 0 100%)", opacity: 1 },
+					{ offset: 0.62, translate: "0 0", clipPath: "inset(0)", opacity: 0 },
+					{ offset: 0.8, opacity: 0 },
+					{ offset: 1, opacity: 1 },
+				], { duration, easing: "steps(24)" });
+				return t => {
+					const open = ease(t / 0.22) * ease((1 - t) / 0.36);
+					const width = (from.w / 2 + 4) * open;
+					const oval = (dy, rx, ry, color) => {
+						for (let row = -ry; row <= ry; row++) {
+							const r = Math.round(rx * Math.sqrt(1 - (row / (ry + 0.5)) ** 2));
+							rect(x - r, y + dy + row, 2 * r + 1, 1, color);
+						}
+					};
+					oval(1, width + 1, 6, "#190f1e");
+					oval(1, width, 5, "#834227");
+					oval(-1, width, 4, "#e7a139");
+					oval(-1, width * 0.89, 3, "#100b15");
+					for (let i = 0; i < 15; i++) {
+						const p = (t - (i % 5) * 0.065) / 0.64;
+						if (p <= 0 || p >= 1) continue;
+						const dx = (i % 2 ? -1 : 1) * (width * 0.45 + p * (12 + i % 4 * 5));
+						const dy = -4 * p * (1 - p) * (7 + i % 6 * 3);
+						rect(x + dx - 1, y + dy - 1, 4, 3, "#36192a");
+						rect(x + dx, y + dy - 2, 2, 2, i % 3 ? "#e89938" : "#84d437");
+					}
+					// 两片叶子随残留的金色光点一起缩入洞口。
+					const sink = ease((t - 0.2) / 0.48);
+					for (const side of [-1, 1]) {
+						for (let j = 0; j < 6; j++) {
+							const h = (j < 3 ? j + 1 : 6 - j) * (1 - sink);
+							const dx = side * (2 + j * 2) * (1 - sink);
+							rect(x + dx - 1, y - (3 + j) * (1 - sink) - h, 2, 2 * h, j < 3 ? "#48952c" : "#a3eb45");
+						}
+						star(x + side * 11 * (1 - sink), y - (from.h * 0.43 + 4 * side) * (1 - sink), 3 * open, "#ffe45a");
+					}
+				};
+			});
+		},
+		priority: -4,
+		getSuits() {
+			// 仅统计本回合进入且此刻仍在弃牌堆的牌，区分处理区和弃牌堆。
+			const suits = new Set();
+			for (const move of game.getGlobalHistory("cardMove")) {
+				if (move.name !== "cardsDiscard" && !(move.name === "lose" && move.position === ui.discardPile)) continue;
+				for (const card of move.cards) {
+					if (get.position(card, true) !== "d") continue;
+					const suit = get.suit(card, false);
+					if (lib.suit.includes(suit)) suits.add(suit);
+				}
+				if (suits.size === 4) break;
+			}
+			return [...suits];
+		},
+		group: "yzs_qiandun_record",
+		subSkill: {
+			record: {
+				trigger: { player: ["useCardBegin", "respondBegin"] },
+				firstDo: true,
+				silent: true,
+				async content(event, trigger, player) {
+					const suit = get.suit(trigger.card, player);
+					if (!lib.suit.includes(suit)) return;
+					// 在底牌进入处理区前记录。嵌套使用、打出的牌各自保存当时的花色数。
+					const suits = lib.skill.yzs_qiandun.getSuits();
+					if (!suits.includes(suit)) trigger.yzs_qiandun_count = suits.length;
+				},
+			},
+		},
+		trigger: { player: ["useCardAfter", "respondAfter"] },
+		filter(event, player) {
+			return player.isIn() && Number.isInteger(event.yzs_qiandun_count);
+		},
+		check(event, player) {
+			if (player.hp <= 0) return false;
+			// 还有机会继续救援时，不因调离中断救人。
+			if (_status.dying.some(target => target.hp <= 0 && get.attitude(player, target) > 0 && player.canSave(target))) return false;
+			if (_status.currentPhase !== player) return true;
+			const hand = player.getCards("h");
+			const draw = event.yzs_qiandun_count;
+			if (draw === 0 && !player.needsToDiscard()) return false;
+			let attacks = player.getCardUsable("sha");
+			if (player.hasSkill("SixSouls_yzs_courage") && !player.getStat("triggerSkill").SixSouls_yzs_courage) attacks++;
+			let plays = 0;
+			for (const card of hand) {
+				const name = get.name(card, player);
+				const sha = name === "sha";
+				// 残血时保留【伪心】自救的机会，优先使用能击杀敌人的【杀】。
+				if (player.hp <= 2 && player.isDamaged()) {
+					if (name === "tao" && player.canUse(card, player)) return false;
+					if (sha && player.hasSkill("yzs_weixin") && player.canUse(lib.skill.yzs_weixin.viewAs, player)) return false;
+				}
+				if ((sha && attacks <= 0) || !player.hasValueTarget(card, true, true)) continue;
+				if (sha) {
+					if (game.hasPlayer(target => target.hp + target.hujia <= 1 && get.attitude(player, target) < 0 &&
+						player.canUse(card, target, true, true) && get.damageEffect(target, player, player, get.nature(card)) > 0)) return false;
+					attacks--;
+				}
+				plays++;
+			}
+			// 有多次有效出牌机会时继续出牌，缺牌或手里多为响应牌时摸牌并避开弃牌。
+			if (plays >= 2) return false;
+			return plays === 0 || hand.length <= 2 || draw >= 2 || player.needsToDiscard() > 0;
+		},
+		prompt2(event) {
+			const num = event.yzs_qiandun_count;
+			return num === 0 ? "你可直接调离至本回合结束（记录了0种花色，不摸牌）" : `你可摸${num}张牌，然后调离至本回合结束`;
+		},
+		async content(event, trigger, player) {
+			const num = trigger.yzs_qiandun_count;
+			if (num > 0) await player.draw(num);
+			if (!player.isIn()) return;
+			player.playEffectOL(lib.skill.yzs_qiandun.Effect);
+			await game.delay(0, 540);
+			if (player.isIn()) player.addTempSkill("diaohulishan");
+		},
+	},
+	yzs_qiehun: {
+		// playEffectOL 只转发角色，六个入口把选定的技能名一同带到各客户端。
+		SoulEffects: {
+			SixSouls_yzs_patience: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_patience"),
+			SixSouls_yzs_courage: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_courage"),
+			SixSouls_yzs_honesty: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_honesty"),
+			SixSouls_yzs_perseverance: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_perseverance"),
+			SixSouls_yzs_kindness: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_kindness"),
+			SixSouls_yzs_justice: (p, dead) => lib.skill.yzs_qiehun.playSoul(p, dead, "SixSouls_yzs_justice"),
+		},
+		soulSprite(skill, color) {
+			const sprite = document.createElement("canvas");
+			sprite.width = sprite.height = 35;
+			const ctx = sprite.getContext("2d");
+			if (!ctx) return;
+			// 等待图片时先显示同色像素心，缺图或本地资源不允许读取像素时也能完整播放。
+			ctx.fillStyle = color;
+			ctx.fillRect(10, 7, 6, 4);
+			ctx.fillRect(19, 7, 6, 4);
+			for (let i = 0; i < 5; i++) ctx.fillRect(7 + i * 2, 11 + i * 3, 21 - i * 4, 4);
+			const img = game.yzs_createEffectMedia("img");
+			img.onload = () => {
+				// 六张原图均为不透明黑底，只在载入时采样一次，保留一格黑色轮廓。
+				const sample = document.createElement("canvas");
+				sample.width = sample.height = 35;
+				const g = sample.getContext("2d");
+				if (!g) return;
+				g.imageSmoothingEnabled = false;
+				g.drawImage(img, 0, 0, 35, 35);
+				let data;
+				try { data = g.getImageData(0, 0, 35, 35); } catch { return; }
+				const pixels = data.data;
+				const lit = i => pixels[i] > 96 || pixels[i + 1] > 96 || pixels[i + 2] > 96;
+				for (let i = 0; i < pixels.length; i += 4) {
+					if (!lit(i) && !lit(i - 4) && !lit(i + 4) && !lit(i - 140) && !lit(i + 140)) pixels[i + 3] = 0;
+				}
+				ctx.putImageData(data, 0, 0);
+			};
+			img.src = lib.assetURL + "extension/一中杀/image/" + skill + "_test.png";
+			return sprite;
+		},
+		playSoul(player, dead, skill) {
+			lib.skill.yzs_weixin.playPixels(player, dead, 1200, ({ ctx, from, to, ease, star, burst }) => {
+				const color = lib.skill.yzs_qiehun.colors[skill];
+				const sprite = lib.skill.yzs_qiehun.soulSprite(skill, color);
+				// 死者处浮现，沿向场内弯曲的弧线飞向获得技能的小花。
+				const dx = from.x - to.x, dy = from.y - to.y, len = Math.hypot(dx, dy) || 1;
+				const side = dx * (ctx.canvas.height / 2 - to.y) - dy * (ctx.canvas.width / 2 - to.x) > 0 ? 1 : -1;
+				const position = t => {
+					const u = ease((t - 0.18) / 0.6);
+					const arc = side * Math.min(38, len * 0.28) * Math.sin(Math.PI * u) / len;
+					return [to.x + dx * u - dy * arc, to.y + dy * u + dx * arc];
+				};
+				return t => {
+					burst(to.x, to.y, t / 0.32, color);
+					burst(from.x, from.y, (t - 0.76) / 0.24, color);
+					const scale = ease(t / 0.15) * ease((0.92 - t) / 0.11);
+					if (!scale || !sprite) return;
+					ctx.save();
+					for (let i = 4; i >= 0; i--) {
+						const [x, y] = position(t - i * 0.034);
+						const size = Math.round((i ? 30 - i * 4 : 35 + 4 * Math.cos(t * 30)) * scale);
+						ctx.globalAlpha = i ? (5 - i) * 0.11 * Math.sin(Math.PI * ease((t - 0.18) / 0.6)) : 1;
+						if (size) ctx.drawImage(sprite, Math.round(x - size / 2), Math.round(y - size / 2), size, size);
+					}
+					ctx.restore();
+					const [x, y] = position(t);
+					for (let i = 0; i < 6; i++) {
+						const angle = i * Math.PI / 3 + t * 6, r = 16 * scale;
+						star(x + r * Math.cos(angle), y + r * Math.sin(angle), (2 + Math.sin(angle * 2 + t * 22)) * scale, i % 2 ? color : "#fff");
+					}
+				};
+			});
+			if (lib.config.background_audio) {
+				game.yzs_playAudio("effect", "recover");
+			}
+		},
+		locked: true,
+		derivation: ["SixSouls_yzs_patience", "SixSouls_yzs_courage", "SixSouls_yzs_honesty", "SixSouls_yzs_perseverance", "SixSouls_yzs_kindness", "SixSouls_yzs_justice"],
+		colors: {
+			SixSouls_yzs_patience: "#32d9c7",
+			SixSouls_yzs_courage: "#ffac4c",
+			SixSouls_yzs_honesty: "#2145ff",
+			SixSouls_yzs_perseverance: "#b621ff",
+			SixSouls_yzs_kindness: "#63e838",
+			SixSouls_yzs_justice: "#fff821",
+		},
+		getAvailableSouls(player) {
+			return lib.skill.yzs_qiehun.derivation.filter(skill => !player.hasSkill(skill, "invisible", true, false));
+		},
+		$createButton(skill, type, position, noclick) {
+			const node = ui.create.div(".button.card.yzs-soul", position);
+			node.link = skill;
+			const color = lib.skill.yzs_qiehun.colors[skill];
+			node.setBackgroundImage("extension/一中杀/image/" + skill + "_test.png");
+			Object.assign(node.style, {
+				width: "84px", height: "119px", backgroundColor: "#050505", backgroundSize: "contain",
+				backgroundPosition: "center top", backgroundRepeat: "no-repeat", borderRadius: "8px",
+				outline: "1px solid " + color, outlineOffset: "-2px",
+			});
+			const label = ui.create.div(node);
+			label.textContent = get.translation(skill);
+			Object.assign(label.style, {
+				position: "absolute", left: "6px", right: "6px", bottom: "5px", textAlign: "center",
+				color, fontFamily: "xinwei, serif", fontSize: "22px", fontWeight: "bold", lineHeight: "30px",
+				letterSpacing: "3px", webkitTextStroke: "0.3px #ffffff80", textShadow: "0 0 8px " + color, borderTop: "1px solid " + color + "80",
+				pointerEvents: "none",
+			});
+			if (!noclick) {
+				lib.setIntro(node, dialog => {
+					dialog.add(get.translation(skill));
+					dialog.addText(get.skillInfoTranslation(skill, null, false), false);
+				});
+			}
+			return node;
+		},
+		score(skill, player) {
+			const hand = player.countCards("h");
+			switch (skill) {
+				case "SixSouls_yzs_perseverance":
+					return player.hp <= 2 ? 10 : 6;
+				case "SixSouls_yzs_patience":
+					return hand <= 2 ? 8 : 5;
+				case "SixSouls_yzs_courage": {
+					const attacks = player.countCards("h", "sha");
+					const finisher = attacks && game.hasPlayer(target => target.hp + target.hujia <= 1 &&
+						get.attitude(player, target) < 0 && player.canUse("sha", target) && get.damageEffect(target, player, player) > 0);
+					return finisher ? 11 : attacks >= 2 ? 8 : attacks ? 5 : 3;
+				}
+				case "SixSouls_yzs_honesty":
+					return 2 + Math.min(4, Math.max(0, hand - player.getHandcardLimit())) * 1.6;
+				case "SixSouls_yzs_kindness":
+					if (player.hp <= 2) return 0.5;
+					return Math.max(1, ...game.filterPlayer(target => target !== player && target.isDamaged() &&
+						get.attitude(player, target) > 0).map(target => target.hp <= 1 ? 7 : 3));
+				case "SixSouls_yzs_justice": {
+					const cost = Math.min(4, player.hp);
+					if (hand < cost || !game.hasPlayer(target => get.attitude(player, target) < 0)) return 1;
+					return 8 - cost + Math.min(2, hand - cost);
+				}
+			}
+			return 0;
+		},
+		priority: 6,
+		trigger: { global: "dieAfter" },
+		forced: true,
+		filter(event, player) {
+			return event.player !== player && event.player.isDead() && !event.reserveOut && lib.skill.yzs_qiehun.getAvailableSouls(player).length > 0;
+		},
+		async content(event, trigger, player) {
+			const info = lib.skill.yzs_qiehun;
+			const list = info.getAvailableSouls(player);
+			if (!list.length) return;
+			const result = await player.chooseButton([
+				"窃魂：选择并获得一个六魂技能",
+				[list, info.$createButton],
+			], true)
+				.set("ai", button => lib.skill.yzs_qiehun.score(button.link, get.player()))
+				.forResult();
+			const skill = result.links?.[0];
+			if (!result.bool || !list.includes(skill) || !player.isIn() || !info.getAvailableSouls(player).includes(skill)) return;
+			player.addSkill(skill);
+			player.playEffectOL(info.SoulEffects[skill], trigger.player);
+			player.popup(skill);
+			game.log(player, "获得了技能", "#g【" + get.translation(skill) + "】");
+
+			if (info.getAvailableSouls(player).length || game.players.length !== 2) return;
+			await game.delay(0, 960); // 最后一颗灵魂飞抵后再切换武将。
+			// 集齐六魂的彩蛋只替换小花所在的武将位，保留另一张武将牌。
+			const from = player.name2 === "yzs_Flowey" ? player.name2 : player.name1;
+			player.removeSkills(lib.skill.yzs_qiehun.derivation)
+			player.maxHp = 6666;
+			player.hp = 6666;
+			player.update();
+			await player.reinitCharacter(from, "SixSoulsFlowey_yzs");
+
+			await player.useSkill("SSF_Nightmare_yzs_start");
+		},
 	},
 }
 export default skills;

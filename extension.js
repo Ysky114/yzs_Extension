@@ -15,7 +15,7 @@ import update from "./update.js";
 import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.7.4";
+const EXTENSION_VERSION = "0.99.7.5";
 
 /** @type { importExtensionConfig } */
 game.import("extension", function (lib, game, ui, get, ai, _status) {
@@ -80,7 +80,7 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 					"tangjiheChao_yzs", "DreamWitch_yzs", "jianSheng_yzs", "RenEmperor_yzs", "BDCheTianke_yzs", "VanXiongFeng_yzs", "yzs_Dio", 
 					"LeiChenjing_yzs", "yzs_DragonSlayerLLX", "Patchouli_Knowledge_yzs", "Marisa_yzs", "Onozuka_Komachi_yzs", "PhantomEnsemble_yzs",
 					"Yuyuko_yzs", "Okina_yzs", "Mamizou_yzs", "Yugi_yzs", "DoremySweet_yzs", "ReiujiUtsuho_yzs", "KomeijiSatori_yzs", "Flandre_yzs",
-					"Marcus_yzs", "Serie_yzs", "Nanachi_yzs", "ZeninNaoya_yzs", "YoungGojo_yzs", "SCP173_yzs", "yzs_Ishigoriryu",	
+					"Marcus_yzs", "Serie_yzs", "Nanachi_yzs", "ZeninNaoya_yzs", "YoungGojo_yzs", "SCP173_yzs", "yzs_Ishigoriryu","yzs_Flowey",
 					"Faputa_yzs", "FushiguroMegumi_yzs", "Keiki_yzs", "Frieren_yzs", "yzs_QianWitch", "KunYee_yzs", "yzs_ItadoriYuji", "yzs_Mahito",	
 				];
 				//平凡
@@ -668,7 +668,8 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 						"yzs_TakabaFumihiko",
 						"yzs_Regulus",
 						"yzs_Dio",
-						"yzs_Levi"
+						"yzs_Levi",
+						"yzs_Flowey"
 					]
 				},
 				{

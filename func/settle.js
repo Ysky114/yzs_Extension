@@ -3,6 +3,16 @@
 "use strict";
 window.yzs = function (lib, game, ui, get, ai, _status) {
 	lib.poptip.add({
+		id: "yzs_qiehun_liuhun",
+		name: "六魂",
+		info: `包括<font color="#32d9c7">${get.poptip("SixSouls_yzs_patience")}</font>
+	<font color="#ffac4c">${get.poptip("SixSouls_yzs_courage")}</font>
+	<font color="#2145ff">${get.poptip("SixSouls_yzs_honesty")}</font>
+	<font color="#b621ff">${get.poptip("SixSouls_yzs_perseverance")}</font>
+	<font color="#63e838">${get.poptip("SixSouls_yzs_kindness")}</font>
+	<font color="#fff821">${get.poptip("SixSouls_yzs_justice")}</font>`,
+	});
+	lib.poptip.add({
 		id: "yzs_PPSkill",
 		name: "蓄能技",
 		info: `特殊的技能标签，此类型的技能需要消耗蓄能点使用。蓄能点初始为0，每名角色的蓄能点上限不等(在武将信息中查看)，同一名角色不同的蓄能技共用蓄能点。`,
