@@ -6,6 +6,7 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
+import { playPrisonRealm, sealDuration } from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//蓄能
@@ -3639,6 +3640,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		ai: { order: 1, result: { player: 1 } },
 	},
 	yzs_yumenjiang: {
+		playSeal: playPrisonRealm,
+		sealDuration,
 		nobracket: true,
 		hiddenSkill: true,
 		trigger: { player: "showCharacterAfter" },
@@ -3657,15 +3660,15 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					(player.hp <= 1 || target.hp + target.hujia > 1 || target.countCards("h") >= 3 || game.players.length <= 2))
 				.set("ai", () => get.event().choice).forResult();
 			if (!result.bool || !target.isIn()) return;
-			var damageAudioInfo = "ext:一中杀/audio/skill/yzs_yumenjiang.mp3";
-			game.broadcastAll(function (damageAudioInfo) {
-				if (lib.config.background_audio) {
-					game.yzs_playAudio(damageAudioInfo);
-				}
-			}, damageAudioInfo);
-			player.$fullscreenpop("狱门疆  开门", "fire")
-			await new Promise(r => setTimeout(r, 2000))
-			if (get.translation(target).includes("五条悟")) {
+			const gojo = get.translation(target).includes("五条悟");
+			game.broadcastAll(function (caster, victim, sentAt) {
+				if (lib.config.background_audio) game.yzs_playAudio("ext:一中杀/audio/skill/yzs_yumenjiang.mp3");
+				lib.skill.yzs_yumenjiang?.playSeal?.(caster, victim, sentAt);
+			}, player, target, Date.now());
+			player.$fullscreenpop("狱门疆  开门", "fire");
+			// 普通目标在黑屏恢复后再继续结算，五条悟沿用原有的彩蛋时间轴。
+			await new Promise(r => setTimeout(r, gojo ? 2000 : lib.skill.yzs_yumenjiang.sealDuration));
+			if (gojo) {
 				player.chat("哟，悟！")
 				var damageAudioInfo = "ext:一中杀/audio/skill/yzs_yumenjiang1.mp3";
 				game.broadcastAll(function (damageAudioInfo) {
@@ -6751,38 +6754,31 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			});
 		},
 		priority: -4,
-		getSuits() {
-			// 仅统计本回合进入且此刻仍在弃牌堆的牌，区分处理区和弃牌堆。
+		trigger: {
+			player: "loseAfter",
+			global: ["loseAsyncAfter", "cardsDiscardAfter", "equipAfter", "gainAfter", "addJudgeAfter", "addToExpansionAfter"],
+		},
+		getIndex(event, player) {
+			// 入堆时一次性判定，避免同一时机的其他技能改变结果。多人同时弃牌由父事件统一处理。
+			if (!player.isIn() || !event.getd || (event.name === "lose" && event.getParent().name === "loseAsync")) return 0;
+			// 无上层结算的公共弃牌没有原持有人，也不能让 getd 去回溯不存在的子事件。
+			if (event.name === "cardsDiscard" && !event.getParent(2).childEvents) return 0;
+			// 按实体牌归属判定，包括使用、打出后从处理区进入弃牌堆的底牌。
 			const suits = new Set();
+			for (const card of event.getd(player, "cards2").filterInD("d")) {
+				const suit = get.suit(card, false);
+				if (lib.suit.includes(suit)) suits.add(suit);
+			}
+			if (!suits.size) return 0;
+
+			// 排除本批所有实体牌，防止同批互相匹配，或收回重弃的牌与自己的旧记录匹配。
+			const batch = new Set(event.getd());
 			for (const move of game.getGlobalHistory("cardMove")) {
 				if (move.name !== "cardsDiscard" && !(move.name === "lose" && move.position === ui.discardPile)) continue;
-				for (const card of move.cards) {
-					if (get.position(card, true) !== "d") continue;
-					const suit = get.suit(card, false);
-					if (lib.suit.includes(suit)) suits.add(suit);
-				}
-				if (suits.size === 4) break;
+				if (move === event || move.getParent() === event) break;
+				if (move.cards.some(card => !batch.has(card) && get.position(card, true) === "d" && suits.has(get.suit(card, false)))) return 1;
 			}
-			return [...suits];
-		},
-		group: "yzs_qiandun_record",
-		subSkill: {
-			record: {
-				trigger: { player: ["useCardBegin", "respondBegin"] },
-				firstDo: true,
-				silent: true,
-				async content(event, trigger, player) {
-					const suit = get.suit(trigger.card, player);
-					if (!lib.suit.includes(suit)) return;
-					// 在底牌进入处理区前记录。嵌套使用、打出的牌各自保存当时的花色数。
-					const suits = lib.skill.yzs_qiandun.getSuits();
-					if (!suits.includes(suit)) trigger.yzs_qiandun_count = suits.length;
-				},
-			},
-		},
-		trigger: { player: ["useCardAfter", "respondAfter"] },
-		filter(event, player) {
-			return player.isIn() && Number.isInteger(event.yzs_qiandun_count);
+			return 0;
 		},
 		check(event, player) {
 			if (player.hp <= 0) return false;
@@ -6790,8 +6786,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			if (_status.dying.some(target => target.hp <= 0 && get.attitude(player, target) > 0 && player.canSave(target))) return false;
 			if (_status.currentPhase !== player) return true;
 			const hand = player.getCards("h");
-			const draw = event.yzs_qiandun_count;
-			if (draw === 0 && !player.needsToDiscard()) return false;
 			let attacks = player.getCardUsable("sha");
 			if (player.hasSkill("SixSouls_yzs_courage") && !player.getStat("triggerSkill").SixSouls_yzs_courage) attacks++;
 			let plays = 0;
@@ -6811,17 +6805,12 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				}
 				plays++;
 			}
-			// 有多次有效出牌机会时继续出牌，缺牌或手里多为响应牌时摸牌并避开弃牌。
-			if (plays >= 2) return false;
-			return plays === 0 || hand.length <= 2 || draw >= 2 || player.needsToDiscard() > 0;
+			// 有多次有效出牌机会时继续出牌，否则摸两张牌并避开弃牌。
+			return plays < 2;
 		},
-		prompt2(event) {
-			const num = event.yzs_qiandun_count;
-			return num === 0 ? "你可直接调离至本回合结束（记录了0种花色，不摸牌）" : `你可摸${num}张牌，然后调离至本回合结束`;
-		},
+		prompt2: "你可摸2张牌，然后调离至本回合结束",
 		async content(event, trigger, player) {
-			const num = trigger.yzs_qiandun_count;
-			if (num > 0) await player.draw(num);
+			await player.draw(2);
 			if (!player.isIn()) return;
 			player.playEffectOL(lib.skill.yzs_qiandun.Effect);
 			await game.delay(0, 540);

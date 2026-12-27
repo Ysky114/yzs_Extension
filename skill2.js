@@ -6,8 +6,8 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
-// 单独加载特效，更新中断缺失脚本时不阻塞整个扩展。
-import("./func/sixSouls.js").catch(error => console.warn("六魂特效加载失败", error));
+// 导入时同时注册六魂花的 yzs-soul-orbit 组件。
+import { balance } from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//神秘术
@@ -3138,7 +3138,7 @@ const skills = {
 			return player.name2 === "SixSoulsFlowey_yzs" && player.node.avatar2 || player.node.avatar;
 		},
 		startSouls(player, defeat) {
-			if (_status.over || !player?.isConnected || !customElements.get("yzs-soul-orbit")) return;
+			if (_status.over || !player?.isConnected || !globalThis.customElements?.get("yzs-soul-orbit")) return;
 			player._yzsSoulOrbit?.remove();
 			const layer = document.createElement("yzs-soul-orbit");
 			const arena = ui.arena;
@@ -6878,6 +6878,7 @@ const skills = {
 	},
 	//阿乌拉
 	tianping_yzs: {
+		Effect: balance,
 		subSkill: {
 			effect: {
 				name: "服从",
@@ -6957,8 +6958,33 @@ const skills = {
 		prompt2: `胜者失去因此获得的${get.poptip("Auserlese_yzs")}，败者获得【服从魔法】并选择：<br>
 	①摸2张牌，本阶段其对其他角色使用牌时，胜者可任意更改目标；<br>②给予胜者2张手牌。<br>最后，本阶段所有【服从魔法】中的名字改为<font color="#e553ff">胜者</font>`,
 		async content(event, trigger, player) {
-			let result = await player.chooseToCompare(trigger.player).forResult();
-			if (result.tie) { return }
+			const id = get.id(), target = trigger.player;
+			game.broadcastAll((id, player, target) => lib.skill.tianping_yzs.Effect(id, "start", player, target), id, player, target);
+			const send = action => game.broadcastAll((id, action) => lib.skill.tianping_yzs.Effect(id, action), id, action);
+			let launched = false, settled = false, result;
+			const settle = res => {
+				if (settled || !res || res.cancelled || (!res.tie && !res.winner && typeof res.bool !== "boolean")) return;
+				settled = true;
+				const won = res.winner ? res.winner === player : res.bool;
+				send(res.tie ? 0 : won ? -1 : 1);
+			};
+			try {
+				const compare = player.chooseToCompare(target);
+				// 只监听这一次拼点。第 6 步执行 $compare，之后等点数修正和强制胜者结算完毕。
+				compare.pushHandler?.((evt, { state }) => {
+					if (state !== "end") return;
+					if (!launched && evt.card1 && evt.card2 && (evt.step === 6 || (evt.num1 != null && evt.num2 != null))) {
+						launched = true;
+						send("fly");
+					}
+					if (evt.result?.winner || evt.result?.tie) settle(evt.result);
+				});
+				result = await compare.forResult();
+				settle(result);
+			} finally {
+				if (!settled) send("cancel");
+			}
+			if (!settled || result?.cancelled || result?.tie) return;
 			var players = [player, trigger.player];
 			if (result.bool) players.reverse();
 			const winner = players[1];
@@ -9809,6 +9835,9 @@ const skills = {
 	},
 	//阿拉斯托
 	guangbo_yzs: {
+		Effect: player => lib.skill.guangbo_yzs?.playRadio?.(player),
+		MuteEffect: player => lib.skill.guangbo_yzs?.playRadio?.(player, true),
+		playRadio: playAlastorRadio,
 		group: ["guangbo_yzs_gain"],
 		subSkill: {
 			buff: {
@@ -9842,6 +9871,7 @@ const skills = {
 				},
 				async content(event, trigger, player) {
 					await trigger.player.addTempSkill("guangbo_yzs_buff");
+					trigger.player.playEffectOL(lib.skill.guangbo_yzs.MuteEffect);
 				},
 
 			},
@@ -9855,6 +9885,7 @@ const skills = {
 			return true
 		},
 		async content(event, trigger, player) {
+			player.playEffectOL(lib.skill.guangbo_yzs.Effect);
 			game.broadcastAll(() => {
 				if (_status.tempMusic == `ext:一中杀/audio/INSANE.mp3`) return;
 				_status.tempMusic = `ext:一中杀/audio/INSANE.mp3`;
@@ -9875,6 +9906,158 @@ const skills = {
 		}
 	},
 	CrimsonShadow_yzs: {
+		// 联机只发送入口，各端直接用自己可见的头像和皮肤绘制。
+		Effect: player => lib.skill.CrimsonShadow_yzs?.playGlitch?.(player),
+		playGlitch(player) {
+			const deputy = player.name2 === "Alastor_yzs";
+			const avatar = deputy ? player.node?.avatar2 : player.node?.avatar;
+			const hidden = () => !avatar?.isConnected || player.isUnseen?.(deputy ? 1 : 0) || avatar.classList.contains("hidden");
+			if (hidden()) return;
+			const skin = getComputedStyle(avatar), image = skin.backgroundImage;
+			// 刚明置的副将可能仍在从透明淡入，特效嵌在头像中，会自动跟随透明度。
+			if (skin.visibility !== "visible" || image === "none" || !avatar.clientWidth || !avatar.clientHeight) return;
+
+			// 连杀时重播，不叠加滤镜，也不改头像原来的样式。
+			avatar.querySelector(":scope > .yzs-crimson-shadow")?.remove();
+			const layer = document.createElement("div");
+			layer.className = "yzs-crimson-shadow";
+			layer.setAttribute("aria-hidden", "true");
+			layer.style.cssText = "position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit;isolation:isolate;transition:none;opacity:0";
+			const copy = filter => {
+				const part = document.createElement("div");
+				part.style.cssText = "position:absolute;inset:0;transition:none;pointer-events:none";
+				Object.assign(part.style, {
+					backgroundImage: image, backgroundPosition: skin.backgroundPosition,
+					backgroundSize: skin.backgroundSize, backgroundRepeat: skin.backgroundRepeat, filter,
+				});
+				layer.appendChild(part);
+				return part;
+			};
+			const base = copy("brightness(.75) contrast(1.18) saturate(.9)");
+			const green = copy("sepia(1) hue-rotate(83deg) saturate(4.7) contrast(1.12) brightness(1.18)");
+			const cyan = copy("sepia(1) hue-rotate(118deg) saturate(3.5) brightness(1.18)");
+			const tear = copy("contrast(1.35) saturate(1.5) brightness(.7)");
+			const echo = copy("hue-rotate(145deg) contrast(1.4)");
+			echo.style.mixBlendMode = "screen";
+
+			const canvas = document.createElement("canvas");
+			const ctx = canvas.getContext("2d");
+			if (!ctx) return;
+			const w = canvas.width = 216, h = canvas.height = Math.round(w * avatar.clientHeight / avatar.clientWidth);
+			canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none";
+			layer.appendChild(canvas);
+			avatar.appendChild(layer);
+
+			// 每一段给出结束时间、两条错位色带的上下边界。中间短暂恢复红色原像。
+			const cuts = [
+				[180, 0, 0, 0, 0], [410, .57, .87, .16, .20], [560, .39, .46, .70, .86],
+				[790, .17, .43, .60, .77], [940, .33, .58, .08, .19], [1070, 0, 0, 0, 0],
+				[1280, .46, .74, .10, .33], [1510, .19, .54, .75, .91], [1650, .38, .49, .58, .64],
+				[1820, 0, 0, 0, 0], [1990, .34, .52, .12, .19], [2280, 0, 0, 0, 0],
+			];
+			const duration = cuts[cuts.length - 1][0];
+			const shade = ctx.createRadialGradient(w * .5, h * .32, 8, w * .5, h * .4, h * .66);
+			shade.addColorStop(0, "#43000800");
+			shade.addColorStop(.68, "#47000e4d");
+			shade.addColorStop(1, "#130007ac");
+			const noise = document.createElement("canvas");
+			noise.width = 80;
+			noise.height = Math.ceil(80 * h / w);
+			const grain = noise.getContext("2d");
+			const pixels = grain.createImageData(noise.width, noise.height);
+			const symbols = [
+				new Path2D("M0 -13V14 M-7 -8Q0 -2 7 -8 M-6 3H6 M-3 10L0 14L3 10 M-5 -1A5 5 0 1 0 5 -1A5 5 0 1 0 -5 -1"),
+				new Path2D("M-7 -11Q-12 -2 0 0Q12 -2 7 -11 M0 -8V13L-4 8M0 13L4 8 M-6 4H6 M-3 -6L0 -10L3 -6"),
+				new Path2D("M-9 0Q0 -11 9 0Q0 11 -9 0 M0 -11V12 M-5 8H5 M-3 -8L0 -12L3 -8"),
+			];
+			function strip(part, top, bottom, shift) {
+				part.style.clipPath = "inset(" + top * 100 + "% 0 " + (1 - bottom) * 100 + "% 0)";
+				part.style.transform = "translateX(" + shift + "%)";
+			}
+			// 使用独立的噪声序列，避免影响对局随机数。
+			let seed = 1;
+			const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+			function paint(ms) {
+				const [, top, bottom, low, high] = cuts.find(cut => ms < cut[0]);
+				const peak = ms > 1050 && ms < 1820;
+				seed = 37 + 6827 * Math.floor(ms / 83);
+				const offset = .026 * Math.sin(seed * 7), dx = (random() > .5 ? 1 : -1) * (4 + random() * (peak ? 12 : 6));
+				const y = random() * .89;
+				base.style.transform = "scale(1.045) translateX(" + dx * .11 + "%)";
+				strip(green, top + offset, bottom + offset, dx);
+				strip(cyan, low - offset, high - offset, -dx * .6);
+				strip(tear, y, y + random() * .085 + .013, -dx);
+				echo.style.opacity = peak ? ".29" : ".15";
+				echo.style.transform = "translateX(" + dx * .29 + "%)";
+
+				ctx.clearRect(0, 0, w, h);
+				ctx.fillStyle = shade;
+				ctx.fillRect(0, 0, w, h);
+				if (bottom) {
+					const glow = ctx.createLinearGradient(0, 0, w, 0);
+					glow.addColorStop(0, "#00261555");
+					glow.addColorStop(.5, "#5cff9952");
+					glow.addColorStop(1, "#00180877");
+					ctx.fillStyle = glow;
+					ctx.fillRect(0, (top + offset) * h, w, (bottom - top) * h);
+				}
+				seed = 151 + Math.floor(ms / 42);
+				for (let i = 0; i < pixels.data.length; i += 4) {
+					const v = random();
+					pixels.data[i] = v > .65 ? 245 : 0;
+					pixels.data[i + 1] = pixels.data[i + 2] = v > .65 ? 165 : 0;
+					pixels.data[i + 3] = v * (peak ? 44 : 29);
+				}
+				grain.putImageData(pixels, 0, 0);
+				ctx.drawImage(noise, 0, 0, w, h);
+				ctx.fillStyle = "#11000c30";
+				for (let line = 0; line < h; line += 4) ctx.fillRect(0, line, w, 1);
+				const colors = ["#f02a49bd", "#8cffb7ad", "#ff79868f", "#11000dec", "#a14bea87"];
+				for (let i = 0; i < (peak ? 72 : 38); i++) {
+					ctx.fillStyle = colors[i % colors.length];
+					ctx.fillRect(random() * w, random() * h, 1 + random() * 3, 1 + random() * 9);
+				}
+				if (peak) {
+					ctx.fillStyle = "#07000aab";
+					for (let i = 0; i < 6; i++) ctx.fillRect(random() * w, random() * h, 9 + random() * 48, 2 + random() * 8);
+				}
+				// 信号断续时，两侧浮出暗红符印。
+				if (ms > 670 && ms < 2000) {
+					ctx.save();
+					ctx.lineWidth = 1.3;
+					ctx.shadowBlur = 6;
+					ctx.shadowColor = "#ff1337";
+					ctx.strokeStyle = "#ff6a76";
+					for (let i = 0; i < 6; i++) {
+						ctx.save();
+						ctx.globalAlpha = (.46 + .36 * Math.sin(ms / 103 + i * 13)) * (peak ? 1 : .65);
+						ctx.translate(w * (i % 2 ? .87 : .12) + 6 * Math.sin(i * 7), h * (.22 + i * .125) - ms * .012);
+						ctx.rotate(.24 * Math.cos(i * 3));
+						ctx.stroke(symbols[i % 3]);
+						ctx.restore();
+					}
+					ctx.restore();
+				}
+			}
+			const start = performance.now();
+			let last = -Infinity;
+			const timer = setTimeout(() => layer.remove(), duration + 300);
+			function tick(now) {
+				const ms = now - start;
+				if (ms >= duration || !layer.isConnected || hidden() || skin.backgroundImage !== image || _status.over) {
+					clearTimeout(timer);
+					layer.remove();
+					return;
+				}
+				layer.style.opacity = Math.min(1, Math.max(0, ms / 130), (duration - ms) / 300);
+				if (ms - last >= 40) {
+					paint(ms);
+					last = ms;
+				}
+				requestAnimationFrame(tick);
+			}
+			requestAnimationFrame(tick);
+		},
 		group: ["CrimsonShadow_yzs_damage"],
 		subSkill: {
 			damage: {
@@ -9902,8 +10085,8 @@ const skills = {
 						.forResult();
 					if (result.bool) {
 						await player.loseMaxHp(num);
-						player.playEffectOL(lib.skill.Sacrifice_yzs.Effect);
 						trigger.cancel();
+						player.playEffectOL(lib.skill.CrimsonShadow_yzs.Effect);
 					} else {
 						trigger.num = x;
 					}
@@ -9920,11 +10103,19 @@ const skills = {
 			return true;
 		},
 		async content(event, trigger, player) {
-			player.addMark("CrimsonShadow_yzs",1,false)
+			player.addMark("CrimsonShadow_yzs", 1, false);
+			player.playEffectOL(lib.skill.CrimsonShadow_yzs.Effect);
 		},
 		sub: true,
 	},
 	GuiltyDemon_yzs: {
+		Effects: {
+			1: player => lib.skill.GuiltyDemon_yzs?.playShadow?.(player, "A"),
+			11: player => lib.skill.GuiltyDemon_yzs?.playShadow?.(player, "J"),
+			12: player => lib.skill.GuiltyDemon_yzs?.playShadow?.(player, "Q"),
+			13: player => lib.skill.GuiltyDemon_yzs?.playShadow?.(player, "K"),
+		},
+		playShadow: playAlastorShadow,
 		group: ["GuiltyDemon_yzs_use"],
 		subSkill: {
 			use: {
@@ -9938,10 +10129,10 @@ const skills = {
 					return typeof event.card.number == "number" 
 				},
 				async content(event, trigger, player) {
-					if (trigger.name == "useCard") {
-						if ([1, 11, 12, 13].includes(trigger.card?.number)) {
-							trigger.addCount = false;
-						}
+					const number = trigger.card.number;
+					if ([1, 11, 12, 13].includes(number)) {
+						if (trigger.name === "useCard") trigger.addCount = false;
+						player.playEffectOL(lib.skill.GuiltyDemon_yzs.Effects[number]);
 					}
 					await player.gainMaxHp();
 				},
@@ -9970,4 +10161,320 @@ const skills = {
 		},
 	},
 }
+
+// 【广播】与【罪魔】。联机只传入口和角色，绘制与重播状态留在各自的客户端。
+const alastorCasts = new WeakMap();
+function playAlastorEffect(player, kind, duration, draw) {
+	const deputy = kind !== "mute" && player.name2 === "Alastor_yzs";
+	const avatar = deputy ? player.node?.avatar2 : player.node?.avatar;
+	const hidden = () => !avatar?.isConnected || avatar.classList.contains("hidden") ||
+		(kind !== "mute" && player.isUnseen?.(deputy ? 1 : 0));
+	if (hidden()) return;
+	// 同一头像连续出牌时，由新动画接替，避免黑影重叠。
+	alastorCasts.set(avatar, draw);
+	lib.skill.MasterSpark_yzs?.playSpellEffect?.(avatar, [], duration, (fx, t) => {
+		const { ctx } = fx;
+		if (hidden() || _status.over || alastorCasts.get(avatar) !== draw) {
+			ctx.canvas.remove();
+			return;
+		}
+		const paint = (shape, fill, stroke, width = 1) => {
+			const path = typeof shape === "string" ? new Path2D(shape) : shape;
+			if (fill) {
+				ctx.fillStyle = fill;
+				ctx.fill(path);
+			}
+			if (stroke) {
+				ctx.lineWidth = width;
+				ctx.strokeStyle = stroke;
+				ctx.stroke(path);
+			}
+		};
+		const gradient = (from, to, ...colors) => {
+			const g = ctx.createLinearGradient(0, from, 0, to);
+			colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+			return g;
+		};
+		const mirror = fn => {
+			for (const side of [-1, 1]) {
+				ctx.save();
+				ctx.scale(side, 1);
+				fn(side);
+				ctx.restore();
+			}
+		};
+		draw({ ...fx, paint, gradient, mirror }, t);
+	});
+}
+
+// 镀铜吊架、带眼睛的老式麦克风与调频刻度。
+function drawAlastorMic({ ctx, paint, gradient, mirror, glow, ring, star }, t, mute) {
+	const ink = "#1c0814";
+	const gold = gradient(-44, 37, "#fff5bc", "#b65d34", "#ffde96", "#a04433", "#ffe696");
+	const shell = gradient(-44, 35, "#ff6b60", "#9f112b", "#41091e", "#1d0916", "#83142b");
+	paint("M-4 34L-7 57H7L4 34Z", gold, ink, 2.5);
+	paint("M-34 -7V8C-34 53 34 53 34 8V-7", null, ink, 10);
+	paint("M-34 -7V8C-34 53 34 53 34 8V-7", null, gold, 5.5);
+	mirror(() => {
+		paint("M27 -5H39V6H27Z", gold, ink, 2);
+		paint("M34 -11L40 0L34 11L28 0Z", "#a81831", ink, 1.6);
+		star(34, 0, 4, 0, "#ffdb8b", 4);
+	});
+	const body = "M-27 -21C-27 -52 27 -52 27 -21V8C27 40 -27 40 -27 8Z";
+	paint(body, shell, ink, 7);
+	paint(body, null, gold, 2.6);
+	paint("M-21 -22C-21 -46 21 -46 21 -22V8C21 32 -21 32 -21 8Z", "#220919", "#6a2431", 1.6);
+	for (let i = 0; i < 4; i++) {
+		const y = 2 + i * 5, x = 19 - i * i * .8;
+		const bar = new Path2D();
+		bar.moveTo(-x, y);
+		bar.quadraticCurveTo(0, y + 5, x, y);
+		paint(bar, null, gold, 2.4);
+	}
+	paint("M0 -39V-23M-9 -36V-22M9 -36V-22M0 0V21", null, gold, 2.5);
+	ctx.save();
+	ctx.translate(0, -13);
+	const blink = Math.max(.06, 1 - Math.pow(Math.max(0, Math.cos((t - .56) * 9)), 65));
+	ctx.scale(1, mute ? .6 : blink);
+	glow(0, 0, 30, "#ff0a47c0");
+	paint("M-23 2Q0 -25 23 -3Q0 22 -23 2Z", "#ff2946", "#290416", 2.2);
+	ring(0, -1, 8, "#ffac60", 1.4);
+	paint("M0 -12Q-7 0 0 9Q7 0 0 -12Z", "#190315");
+	star(5, -5, 4.5, 0, "#fff6cd", 4, .2);
+	ctx.restore();
+}
+
+function playAlastorRadio(player, mute = false) {
+	playAlastorEffect(player, mute ? "mute" : "radio", mute ? 1320 : 2120, (fx, t) => {
+		const { ctx, tau, ease, paint, gradient, mirror, glow, star, ring } = fx;
+		const rise = ease(t / .18), exit = ease((t - .8) / .2);
+		const beat = .5 + .5 * Math.sin(t * tau * 7);
+		ctx.translate(0, 12 * (1 - rise) - 5 * exit);
+		ctx.scale(.74 + .26 * rise, .74 + .26 * rise);
+		glow(0, 0, 104, "#330619ea");
+		glow(0, -4, 88 + 8 * beat, "#ff003c9a");
+		if (mute) {
+			// 拿到红牌的角色，电波向内收拢，黑线缠紧，斜杠切断信号。
+			const lock = ease((t - .18) / .24);
+			ctx.scale(.88, .88);
+			mirror(() => {
+				for (let i = 0; i < 3; i++) {
+					ctx.save();
+					ctx.globalAlpha *= 1 - lock;
+					const wave = new Path2D();
+					wave.arc(0, 0, 66 + 13 * i - lock * 30, -.7, .7);
+					paint(wave, null, "#ffbe91", 2);
+					ctx.restore();
+				}
+			});
+			drawAlastorMic(fx, t, true);
+			mirror(() => {
+				ctx.translate(0, (1 - lock) * 30);
+				const cord = "M109 -26Q75 6 55 -16C23 -48 27 49 -35 19Q-53 13 -71 28";
+				paint(cord, null, "#160715", 7);
+				paint(cord, null, "#c42c48", 1.5);
+				paint("M69 -9L83 -23L80 -6L67 4Z", "#190817", "#ff3851", 1.3);
+			});
+			ctx.save();
+			ctx.globalAlpha *= lock;
+			ring(0, 0, 50, "#240313", 10);
+			ring(0, 0, 50, "#ff2345", 6);
+			ring(0, 0, 47, "#ffb981", 1.2);
+			const cut = new Path2D();
+			cut.moveTo(-44, 44);
+			cut.lineTo(-44 + 88 * lock, 44 - 88 * lock);
+			paint(cut, null, "#200414", 12);
+			paint(cut, null, "#ff193c", 7);
+			paint(cut, null, "#ffb97f", 1.7);
+			star(-44 + 88 * lock, 44 - 88 * lock, 15 - lock * 7, .2, "#ffebaa", 4, .24);
+			ctx.restore();
+			return;
+		}
+
+		// 话筒两侧的电平波形随载波向外传播。
+		mirror(side => {
+			for (let i = 0; i < 4; i++) {
+				const p = t * 1.7 - i * .23;
+				if (p < 0 || p >= 1) continue;
+				ctx.save();
+				ctx.globalAlpha *= (1 - p) * rise;
+				const arc = new Path2D();
+				arc.arc(0, 0, 48 + p * 146, -.63, .63);
+				paint(arc, null, "#c71339", 6 - 4 * p);
+				paint(arc, null, "#ffba7d", 2 - p);
+				ctx.restore();
+			}
+			const reach = 185 * ease(t / .38);
+			for (let i = 0; i < 40; i++) {
+				const x = 40 + 4 * i;
+				if (x > reach) break;
+				const h = 1 + Math.pow(Math.sin(i * 1.82 - 16 * t), 2) * (13 + 12 * Math.cos(i * .44 - t * 31 + side)) * (1 - i / 46);
+				ctx.fillStyle = i % 3 === 0 ? "#ffc57c" : "#ff3956";
+				ctx.fillRect(x, -h, 2.3, h * 2);
+			}
+			for (let i = 0; i < 14; i++) {
+				const p = (t * 1.4 + i * .379) % 1;
+				const y = Math.sin(i * 9.81 + side) * (24 + 58 * p);
+				star(43 + p * 113, y, Math.sin(Math.PI * p) * (i % 3 ? 2 : 5), 0, "#ffb277", 4, .28);
+			}
+		});
+		// 复古收音机的指针从低频扫过，锁定后随音量轻颤。
+		const dial = new Path2D();
+		dial.arc(0, 0, 70, Math.PI + .28, tau - .28);
+		paint(dial, null, "#270a19", 16);
+		paint(dial, null, "#e1a05d", 1);
+		for (let i = -18; i <= 18; i++) {
+			ctx.save();
+			ctx.rotate(i * .071);
+			ctx.fillStyle = i % 3 ? "#ce8d5d" : "#ffdfa0";
+			ctx.fillRect(-.9, -76, 1.8, i % 3 ? 5 : 12);
+			ctx.restore();
+		}
+		ctx.save();
+		ctx.rotate(-1.21 + 1.78 * ease(t / .33) + .06 * Math.sin(t * 49));
+		paint("M-2 -54L0 -84L3 -54Z", "#ff2945", "#ff9775");
+		glow(0, -71, 13, "#ff2855de");
+		ctx.restore();
+		ctx.rotate(.05 * Math.sin(t * 12));
+		drawAlastorMic(fx, t, false);
+		const board = "M-39 40H39L46 51L39 62H-39L-46 51Z";
+		paint(board, gradient(40, 62, "#df2539", "#650517", "#3d0515"), "#180714", 6);
+		paint(board, null, "#ffc781", 1.8);
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.font = "bold 15px Georgia, serif";
+		ctx.shadowColor = "#ff3c3c";
+		ctx.shadowBlur = 8;
+		ctx.fillStyle = t < .12 ? "#a46456" : "#fff2bb";
+		ctx.fillText("ON AIR", 0, 52);
+	});
+}
+
+// 以近景的脸部比例为基准。两侧发束不对称，眼窝、笑纹和尖下颌共用固定轮廓。
+function drawGuiltyDemonFace({ ctx, paint, gradient, glow }, light) {
+	const ink = "#0b070e";
+	const hair = gradient(96, 288, "#8c2833", "#631724", "#36101c");
+	const face = gradient(161, 392, "#56232b", "#2d1520", "#190e1a");
+	// 竖耳、耳内暗红色块和向额头合拢的黑色绒毛。
+	paint("M91 171Q53 99 106 -30L113 19L116 -25Q158 48 166 112L194 124Q206 38 242 -48Q305 78 286 164Z", ink, "#160b12", 4);
+	paint("M86 37Q114 53 123 112L79 95Q77 67 86 37 M135 98Q141 67 162 115Z M213 43Q238 48 258 69L258 101Q233 128 203 91Z", "#741927");
+	paint("M71 80Q57 130 94 175L176 142L82 94Z M232 132L288 94L287 159Z", "#611722");
+	paint("M66 47Q84 82 115 96L111 69L139 101L129 76L162 109L155 67L174 95L174 55L190 81L203 57L202 99Q262 134 278 50Q298 125 241 139L191 126L185 101L174 138Q58 126 66 47Z", ink);
+	// 两颊下垂的黑发和分叉发梢。
+	paint("M116 214Q36 243 53 293L70 264Q33 306 79 374Q68 308 88 284L91 363L94 318Q96 367 114 394L111 289Z M251 230Q277 265 250 389Q278 349 278 277L284 345Q293 304 287 272Q302 303 296 346Q329 301 309 267L323 294Q327 249 272 222Z", ink, "#160915", 3);
+	paint("M105 250L115 166L236 157L264 257Q263 319 183 395Q105 322 100 267Z", face, ink, 5);
+	// 左侧碎发和右侧横向挑出的刘海。
+	paint("M183 127Q115 149 72 96Q73 146 87 164Q62 143 47 94Q50 146 89 187L22 172Q43 194 85 198Q36 201 21 237Q45 218 84 216L38 250Q85 224 101 244L110 200L129 168L175 222L241 237L261 278Q286 264 293 237L323 251Q310 226 288 221L317 214Q294 217 282 207L345 181L311 175L354 170L315 161L339 158Q249 128 183 139L220 128Q183 120 146 142", hair, ink, 4);
+	paint("M85 179L111 207L110 227L102 199Z M169 205L209 211L185 231Z M246 204L270 189L250 211Z M312 158L270 153L321 167Z", "#3b101e");
+	// 高拱眼窝，中间留一线窄鼻梁。
+	paint("M101 257C110 202 124 150 145 154Q173 160 177 291Q130 284 101 257Z M188 294Q189 155 220 156Q242 156 257 244L267 231Q266 277 188 294Z", gradient(161, 270, "#29111a", "#100911", "#0a060d"), ink, 4);
+	paint("M112 224Q146 182 170 229Q164 173 145 167Q128 166 112 224Z M197 228Q226 177 251 226Q231 123 205 192Z", "#35181f");
+	paint("M94 256Q104 211 137 206Q174 205 177 291Q116 278 94 256Z M189 293Q191 206 224 207Q247 207 260 252Q239 282 189 293Z", "#0b070f");
+	paint("M176 289L188 289L183 302L203 287L184 311L165 301Z", "#1b0b12");
+	// 单片眼镜贴在左眼外缘。
+	paint("M74 257Q80 240 107 250Q131 258 116 266Q84 269 74 257Z", gradient(246, 267, "#140913", "#582932", "#170b14"), ink, 4);
+	paint("M78 260Q65 278 84 303", null, "#24101a", 3);
+
+	// 笑容始终闭合，牙缝沿上下两条 V 形轮廓交错排列。
+	const smile = new Path2D("M105 265Q139 294 183 315Q230 292 258 262Q251 314 182 385Q114 315 105 265Z");
+	paint(smile, gradient(264, 385, "#ac7542", "#f0cd80", "#d7a959", "#f3dd92"), ink, 5);
+	ctx.save();
+	ctx.clip(smile);
+	paint("M104 265L109 293L117 275L125 316L137 288L149 347L161 304L173 378L184 314L193 378L206 302L217 347L229 287L241 317L247 275L253 295L258 260",
+		null, "#231018", 3.6);
+	paint("M101 267Q150 311 183 324Q234 297 263 265L262 249L97 252Z", "#732a2559");
+	ctx.restore();
+	paint("M96 252Q133 286 183 310Q240 279 260 251", null, "#190911", 3);
+
+	// 两枚竖椭圆红眼，深红瞳心略向内收，不随动作改变眼形。
+	for (const x of [153, 209]) {
+		ctx.save();
+		ctx.translate(x, 256);
+		glow(0, 0, 39, "#fa002c80");
+		ctx.shadowColor = "#ff1548";
+		ctx.shadowBlur = 3 + 6 * light;
+		const eye = new Path2D();
+		eye.ellipse(0, 0, 14, 22.5, x < 182 ? -.08 : .08, 0, Math.PI * 2);
+		paint(eye, gradient(-23, 23, "#d81845", "#ff5774", "#ff2447"), "#ff3656", 1.7);
+		ctx.shadowBlur = 0;
+		const iris = new Path2D();
+		iris.ellipse(x < 182 ? 1.5 : -1.5, 1, 8.2, 11.8, 0, 0, Math.PI * 2);
+		paint(iris, "#af0b28");
+		paint("M-8 -12Q-2 -25 6 -17Q0 -18 -8 -12", "#ffb2ae");
+		ctx.restore();
+	}
+}
+
+// 【罪魔】鹿角从两耳向外舒展，黑影现身后，双眼与字母牌对应的符印一起亮起。
+function playAlastorShadow(player, rank) {
+	playAlastorEffect(player, "shadow", 1860, (fx, t) => {
+		const { ctx, ease, glow, paint, gradient, mirror } = fx;
+		const rise = ease(t / .22), exit = ease((t - .79) / .21);
+		const spread = ease((t - .06) / .31) * (1 - exit * .6);
+		const pulse = Math.sin(Math.PI * ease((t - .24) / .36));
+		const ink = "#0b060e";
+		// 整层淡入淡出，避免眼窝下方的轮廓在半透明时透出来。
+		ctx.canvas.style.opacity = ctx.globalAlpha;
+		ctx.globalAlpha = 1;
+		ctx.translate(0, 27 * (1 - rise) + 14 * exit);
+		const scale = .365 * (.8 + .2 * rise + .025 * pulse - .08 * exit);
+		ctx.scale(scale, scale);
+		ctx.save();
+		ctx.scale(1.42, 1);
+		const backlight = ctx.createRadialGradient(0, -25, 70, 0, -25, 332 + 20 * pulse);
+		backlight.addColorStop(0, "#ffb658");
+		backlight.addColorStop(.38, "#c96a32ef");
+		backlight.addColorStop(.74, "#77182991");
+		backlight.addColorStop(1, "#50102400");
+		ctx.fillStyle = backlight;
+		ctx.fillRect(-360, -385, 720, 720);
+		ctx.restore();
+
+		// 远景中的细颈、展开的肩线与领结。
+		const coat = gradient(148, 316, "#0b060f", "#26101d", "#390e1e", "#130814d4", "#13081400");
+		paint("M-26 144Q-12 207 -33 213Q-72 238 -167 230L-141 244Q-228 253 -296 310L-140 288L-168 312L-82 295L-98 318L0 310L98 318L82 295L168 312L140 288L296 310Q228 253 141 244L167 230Q72 238 33 213Q12 207 26 144Z", coat);
+		paint("M0 227L-45 310H45Z", gradient(227, 310, ink, "#0f0712ba", "#0f071200"));
+		mirror(() => {
+			paint("M0 210Q47 153 53 182L34 215L112 201L105 251L34 236L66 265L4 236Z", "#230d19", ink, 5);
+			paint("M6 223L87 213L37 226L92 244Z", "#671828");
+		});
+		paint("M0 204L19 224L0 245L-19 224Z", "#8c172d", ink, 5);
+
+		// 横向的主枝先探出，末端向外翻卷成多个细长分叉。
+		mirror(() => {
+			ctx.translate(76, -122);
+			ctx.scale(.09 + .91 * spread, .6 + .4 * spread);
+			const branch = "M-8 -8Q55 -21 122 1Q186 20 217 -4Q251 -31 317 -39Q259 -22 244 -7Q271 -14 283 -55Q279 -17 257 -4Q298 4 346 -31Q320 1 278 5Q315 24 354 8Q333 31 284 18Q315 51 360 39Q303 63 261 18Q236 -1 203 13Q153 26 105 8Q57 -6 -7 7Z";
+			paint(branch, ink);
+			paint("M68 0Q119 -7 82 -78Q132 -19 94 6Z M134 10Q165 4 139 -66Q169 -28 153 12Z M181 11Q220 -21 208 -99Q231 -27 200 10Z M214 6Q250 16 230 66Q257 22 234 3Z", ink);
+		});
+
+		// 四枚侧边的暗红符印，点亮其中一枚，保持脸部无遮挡。
+		const seals = [
+			"M0 -37V37M-26 -13H26M-15 3H15M-8 -26L0 -37L8 -26M-9 23L0 37L9 23M-25 0a25 25 0 1 0 50 0a25 25 0 1 0 -50 0",
+			"M-32 -31L32 31M32 -31L-32 31M-25 0a25 25 0 1 0 50 0a25 25 0 1 0 -50 0",
+			"M0 36V-20C-32 -45 -42 -6 0 0C42 -6 32 -45 0 -20M-26 7H26M-16 23L0 34L16 23",
+			"M0 -43V43M-31 -9L31 9M-31 -9L-20 3M-31 -9L-19 -17M31 9L20 -3M31 9L19 17M-10 -26L10 -14M-10 14L10 26",
+		];
+		for (let i = 0; i < seals.length; i++) {
+			const lit = "AJQK"[i] === rank;
+			ctx.save();
+			ctx.globalAlpha = ease((t - .14) / .16) * (1 - exit) * (lit ? 1 : .47);
+			ctx.translate((i % 2 ? 1 : -1) * (i < 2 ? 180 : 222), (i < 2 ? 101 : -30) + 8 * Math.sin(7 * t + i));
+			ctx.rotate(.23 * Math.sin(i * 4 + t * 5));
+			const size = lit ? 1.12 + .22 * pulse : .75;
+			ctx.scale(size, size);
+			if (lit) glow(0, 0, 82, "#ff2908ae");
+			paint(seals[i], null, "#5b1019", 6);
+			paint(seals[i], null, lit ? "#ff5532" : "#c85d32", 3.5);
+			ctx.restore();
+		}
+
+		ctx.translate(0, 168);
+		ctx.rotate(.11 * (1 - rise) + .043 * Math.sin(6 * t) - .025 * pulse);
+		ctx.translate(-182, -393);
+		drawGuiltyDemonFace(fx, pulse);
+	});
+}
+
 export default skills;

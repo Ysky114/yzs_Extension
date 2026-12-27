@@ -1935,7 +1935,7 @@ const translates = {
 	sichong_yzs: `四重`,
 	sichong_yzs_info: `锁定技：你指定或成为有花色的【杀】的目标时，记录此牌花色，若已记录过则清空记录，然后你获得1点${get.poptip("yzs_PP")}、恢复体力至X点并摸X张牌。<br>（X为清空记录数）`,
 	Laevatein_yzs: `莱瓦汀`,
-	visible_Laevatein_yzs:`莱瓦汀`,
+	visible_Laevatein_yzs: `<yzs-ronghuo-mark data-skill="Laevatein_yzs">莱瓦汀</yzs-ronghuo-mark>`,
 	Laevatein_yzs_info: `你因弃牌阶段或${get.poptip("pohuai_yzs")}而弃置任意角色的【杀】后，获得并明置之，你视这些【杀】为无次数距离限制的火【杀】。`,
 	pohuai_yzs: `破坏`,
 	pohuai_yzs_info: `出牌阶段，你可消耗1点${get.poptip("yzs_PP")}，指定1名角色，弃置其区域内2张牌，若牌不足则改为对其造成1点伤害并令其摸2张牌。`,
@@ -2003,7 +2003,7 @@ const translates = {
 	yzs_zongqing_info: `场上角色的判定牌生效前，你可打出1张手牌代替之。然后若原判定牌为♥，你获得之。`,
 
 	yzs_ronghuo: `熔火`,
-	visible_yzs_ronghuo:`熔火`,
+	visible_yzs_ronghuo: `<yzs-ronghuo-mark>熔火</yzs-ronghuo-mark>`,
 	yzs_ronghuo_info: `锁定技：你为来源或受伤角色的伤害结算后，你摸伤害量张牌，这些牌不计入手牌上限。若为火焰伤害，则明置之且可当做【桃】或【无中生有】使用。<br>
 	你未装备武器时，视为装备${get.poptip("zhuque")}。`,
 	yzs_yun: `陨`,
@@ -2174,7 +2174,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_weixin: `伪心`,
 	yzs_weixin_info: `你可将【杀】当做【桃】使用。此牌结算后你可对目标造成X+1点伤害（X为其成为本技能目标次数），则你不可再对其发动本技能。`,
 	yzs_qiandun: `潜遁`,
-	yzs_qiandun_info: `你使用或打出本回合弃牌堆中没有的花色的牌后，你可摸本回合弃牌堆花色数张牌，然后调离至本回合结束。`,
+	yzs_qiandun_info: `你的牌进入弃牌堆时，若其中包含本回合弃牌堆中已有的花色，你可摸2张牌，然后调离至本回合结束。`,
 	yzs_qiehun: `窃魂`,
 	yzs_qiehun_info: `锁定技：其他角色死亡后，你选择并获得1个“${get.poptip("yzs_qiehun_liuhun")}”技能。`,
 };

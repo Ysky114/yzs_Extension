@@ -6,6 +6,7 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
+import { chest } from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//吟唱
@@ -2196,6 +2197,7 @@ const skills = {
 		},
 	},
 	tanbao_yzs: {
+		Effect: chest,
 		group: "tanbao_yzs_show",
 		subSkill: {
 			show: {
@@ -2205,12 +2207,20 @@ const skills = {
 					player: "drawAfter"
 				},
 				filter(event, player) {
-					return event.tanbao_yzs && event.result.cards.length > 0;
+					return !!(event.tanbao_yzs && event.result?.cards?.length);
 				},
 				async content(event, trigger, player) {
-					let cards = trigger.result.cards;
-					await player.showCards(cards, "【贪宝】展示牌")
-					if (!cards.some(card => card.suit == "spade")) return;
+					const cards = trigger.result.cards;
+					const mimic = cards.some(card => card.suit === "spade");
+					// showCards 在各端创建展示框后、等待展示结束前调用 log。保留引擎默认日志。
+					const show = player.showCards(cards, "【贪宝】展示牌");
+					await show.set("log", () => {
+						game.broadcastAll((id, action, videoId) => {
+							lib.skill.tanbao_yzs.Effect(id, action, get.idDialog(videoId));
+						}, trigger.tanbao_yzs, mimic ? "mimic" : "treasure", show.videoId);
+						trigger.tanbaoOpened = true;
+					});
+					if (!mimic) return;
 					game.broadcastAll(() => {
 						game.yzs_playAudio("ext:一中杀/audio/skill/tanbao_yzs.mp3");
 					});
@@ -2245,8 +2255,16 @@ const skills = {
 			return true;
 		},
 		async content(event, trigger, player) {
-			trigger.tanbao_yzs = true;
+			const id = get.id();
+			trigger.tanbao_yzs = id;
 			trigger.num += 2;
+			game.broadcastAll((id, player) => lib.skill.tanbao_yzs.Effect(id, "start", player), id, player);
+			// 摸牌被取消、替换或未获得任何牌时，不会进入展示流程。
+			trigger.insertAfter(async event => {
+				if (!event.getParent().tanbaoOpened) {
+					game.broadcastAll(id => lib.skill.tanbao_yzs.Effect(id, "cancel"), event.tanbaoId);
+				}
+			}, { tanbaoId: id });
 		},
 	},
 	//辛美尔
@@ -5809,6 +5827,150 @@ const skills = {
 		},
 	},
 	YourWorth_yzs: {
+		Effect: player => lib.skill.YourWorth_yzs?.playWhistle?.(player),
+		playWhistle(player) {
+			const deputy = player.name2 === "Riko_yzs";
+			const avatar = deputy ? player.node?.avatar2 : player.node?.avatar;
+			const hidden = () => !avatar?.isConnected || avatar.classList.contains("hidden") || player.isUnseen?.(deputy ? 1 : 0);
+			if (hidden()) return;
+			lib.skill.MasterSpark_yzs?.playSpellEffect?.(avatar, [], 2360, ({ ctx, ease, glow, ring, star, tau }, t) => {
+				if (hidden() || _status.over) {
+					ctx.canvas.remove();
+					return;
+				}
+				ctx.canvas.style.opacity = ctx.globalAlpha;
+				ctx.globalAlpha = 1;
+				const rise = ease(t / .17), release = ease((t - .74) / .26);
+				const breath = ease((t - .04) / .10) * (1 - ease((t - .64) / .16));
+				const beat = (t - .06) / .124;
+				const pulse = breath * (.5 + .5 * Math.cos(tau * beat));
+				const y = 26 * (1 - rise) - 3 - 10 * release + 1.8 * Math.sin(t * tau * 2);
+				glow(0, y, 95, "#123345bd");
+				glow(0, y - 12, 79 + pulse * 15, "#ffe6a47d");
+
+				// 五道波峰与笛身颤动共用节拍，最后一圈随余音散去。
+				for (let i = 0; i < 5; i++) {
+					const p = (beat - i) / 3.36;
+					if (p < 0 || p > 1) continue;
+					const radius = 24 + 155 * p;
+					ctx.save();
+					ctx.translate(0, -12);
+					ctx.globalAlpha = ease(p / .16) * (1 - ease((p - .35) / .65));
+					ring(0, 0, radius, "#23768f65", 6, radius * .86);
+					ring(0, 0, radius, "#caffffdf", 2.1, radius * .86);
+					ring(0, 0, radius - 6, "#fff3c2a8", 1.2, radius * .86 - 6);
+					// 两侧明亮的弧线突出声波方向。
+					ctx.shadowColor = "#92f7ff";
+					ctx.shadowBlur = 7;
+					ctx.strokeStyle = "#fffef3";
+					ctx.lineWidth = 3.4 * (1 - p) + .8;
+					for (const a of [0, Math.PI]) {
+						ctx.beginPath();
+						ctx.ellipse(0, 0, radius, radius * .86, 0, a - .52, a + .52);
+						ctx.stroke();
+					}
+					ctx.restore();
+				}
+				for (let i = 0; i < 26; i++) {
+					const p = (t * 1.45 + i * .38197) % 1, a = i * 2.4;
+					const r = 40 + p * (62 + i % 4 * 11);
+					star(Math.cos(a) * r, Math.sin(a) * r * .8 - p * 26,
+						(2 + i % 5) * Math.sin(p * Math.PI) * breath, .15, i % 3 ? "#edffff" : "#ffe098", 4, .21);
+				}
+
+				// 绕上端刻纹轻摆，并叠加吹响时的细颤，笛尖的振幅大于笛身。
+				const scale = .55 * (.68 + .32 * rise + .026 * pulse - .12 * release);
+				const sway = -.15 * (1 - rise) + .05 * Math.sin(t * tau * 1.4);
+				ctx.translate(0, y - 75 * scale);
+				ctx.rotate(sway + breath * (.09 * Math.sin(tau * beat) + .024 * Math.sin(tau * beat * 4)));
+				ctx.scale(scale, scale);
+				ctx.translate(0, 75);
+				ctx.save();
+				lib.skill.YourWorth_yzs.drawWhistle(ctx, pulse);
+				ctx.restore();
+				glow(0, -77, 17 + 18 * pulse, "#fff6ce88");
+				star(0, -77, 11 * pulse, 0, "#fffef0", 4, .18);
+			});
+		},
+		// 白瓷外壳、两侧垂翼和深色尖喙。以笛身正面为基准，对称绘制两侧。
+		drawWhistle(ctx, pulse) {
+			const ink = "#282432";
+			const paint = (shape, fill, edge, width = 1) => {
+				const path = typeof shape === "string" ? new Path2D(shape) : shape;
+				if (fill) {
+					ctx.fillStyle = fill;
+					ctx.fill(path);
+				}
+				if (edge) {
+					ctx.strokeStyle = edge;
+					ctx.lineWidth = width;
+					ctx.stroke(path);
+				}
+			};
+			const shade = (x1, y1, x2, y2, ...colors) => {
+				const g = ctx.createLinearGradient(x1, y1, x2, y2);
+				colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+				return g;
+			};
+			const both = draw => {
+				for (const side of [-1, 1]) {
+					ctx.save();
+					ctx.scale(side, 1);
+					draw();
+					ctx.restore();
+				}
+			};
+
+			// 笛身后层与向下收束的暗色棱面。
+			const body = "M0 -94C-40 -98 -69 -47 -64 -7C-63 11 -50 16 -42 32C-26 67 -16 106 -3 119Q0 122 3 119C16 106 26 67 42 32C50 16 63 11 64 -7C69 -47 40 -98 0 -94Z";
+			paint(body, shade(-65, 0, 65, 0, "#464351", "#16151e", "#373846", "#11121b", "#454553", "#1c1c28", "#6c6872"), ink, 3.2);
+			both(() => {
+				paint("M62 -36Q73 -4 47 18Q37 39 22 79Q31 45 38 19Q61 -2 62 -36Z", "#b2b5bc55");
+				// 上方弯曲的两片白翼，保留耳尖与笛身之间的折面。
+				paint("M15 -96C51 -115 65 -91 90 -82Q95 -80 90 -71C85 -57 61 -52 47 -61L31 -78Z",
+					shade(53, -101, 66, -56, "#dad9df", "#fffdf4", "#edecf1", "#9c9cac", "#6e7183"), "#494653", 2.4);
+				paint("M43 -85C60 -84 72 -69 91 -78Q76 -65 56 -72L43 -63Z", "#8887986b");
+				paint("M34 -96Q49 -105 66 -91Q47 -99 34 -91Z M68 -87Q78 -81 87 -81Q77 -78 68 -87Z", "#ffffffce");
+			});
+
+			// 额甲下方的双尖，中央凹槽一直延伸到喙尖。
+			const bill = "M-38 -54Q-47 -37 -45 -14C-44 11 -21 11 -18 39L-3 104Q0 111 3 104L18 39C21 11 44 11 45 -14Q47 -37 38 -54Q23 -13 0 -7Q-23 -13 -38 -54Z";
+			paint(bill, shade(-36, 7, 36, 4, "#171720", "#474b56", "#6a6c75", "#272832", "#151620", "#4a4b57", "#23242c"), "#191621", 1.5);
+			paint("M-2 9Q-14 12 -17 27L-2 102L0 111L1 20Q1 9 -2 9Z", "#0c0c14");
+			paint("M0 2Q24 -3 39 -43L32 -6L18 18L1 105L-1 9Z", shade(1, 0, 24, 5, "#565861", "#262630", "#171823"));
+			paint("M2 101L14 23Q11 62 2 101Z M8 4Q19 -1 29 -14Q24 -3 8 4Z", "#aaadb087");
+			paint("M-36 -26Q-29 -6 -8 1Q-32 -3 -36 -26Z", "#e4f1f681");
+			both(() => {
+				const stud = new Path2D();
+				stud.ellipse(40, -20, 1.9, 3.2, .05, 0, Math.PI * 2);
+				paint(stud, "#12111a", "#5f5e64", .8);
+			});
+
+			// 白壳两侧的长尖顺着深色内层弯下，在中央留出 V 形切口。
+			const shell = "M0 -111C-8 -111 -15 -99 -22 -96C-44 -94 -41 -82 -50 -62C-67 -20 -58 4 -36 16Q-26 21 -19 27C-24 14 -42 13 -44 -12Q-47 -31 -39 -48Q-37 -52 -36 -44C-32 -20 -18 0 0 2C18 0 32 -20 36 -44Q37 -52 39 -48Q47 -31 44 -12C42 13 24 14 19 27Q26 21 36 16C58 4 67 -20 50 -62C41 -82 44 -94 22 -96C15 -99 8 -111 0 -111Z";
+			paint(shell, shade(-51, -35, 55, -65, "#a6a6b3", "#ece9e6", "#fffdf8", "#f4f3f8", "#d4d5e1", "#9696a7"), "#464553", 2.1);
+			both(() => {
+				paint("M45 -71Q68 -18 44 5L24 22Q48 0 51 -16Q56 -42 45 -71Z", "#696b8052");
+				paint("M39 -48C48 -26 48 -2 26 15Q52 0 49 -25Q48 -43 39 -48Z", "#fffffff0");
+				paint("M34 -48Q26 -10 1 0Q22 -3 33 -28Z", "#a1a1b168");
+				paint("M21 -94C30 -90 37 -83 39 -71Q32 -88 21 -88Z", "#fffefd");
+			});
+			// 纵向刻纹、两侧小孔和下方的拼接线。
+			paint("M0 -106C-28 -87 -23 -59 -4 -43Q0 -39 4 -43C23 -59 28 -87 0 -106Z",
+				shade(-20, -75, 18, -82, "#b2b4c0", "#f5f1eb", "#fffefd", "#dcdee8"), "#9b99a4", 1.5);
+			paint("M0 -43L-4 -38L0 -34L3 -36Q11 -28 0 -13L0 1", null, "#888691", 1.4);
+			paint("M-2 -96Q-18 -78 -3 -58L-2 -54H2L3 -58Q18 -78 2 -96L0 -100Z", "#e4e2e4", "#888591", 2);
+			const slot = new Path2D();
+			slot.ellipse(0, -77, 4.1, 11.5, 0, 0, Math.PI * 2);
+			paint(slot, "#faf6ec", "#918e99", 1.7);
+			both(() => {
+				const hole = new Path2D();
+				hole.ellipse(16, -74, 2.2, 3.1, .1, 0, Math.PI * 2);
+				paint(hole, "#797884", "#fffdfb", .9);
+			});
+			ctx.globalAlpha *= pulse;
+			paint(slot, "#fffeda", "#fffdec", 2.2);
+		},
 		group: ["YourWorth_yzs_renew"],
 		subSkill: {
 			phase: {
@@ -5838,7 +6000,7 @@ const skills = {
 				popup: false,
 				firstDo: true,
 				async content(event, trigger, player) {
-					player.clearMark("YourWorth_yzs_used")
+					player.clearMark("YourWorth_yzs_used", false);
 				},
 				"skill_id": "YourWorth_yzs_renew",
 				sub: true,
@@ -5858,6 +6020,7 @@ const skills = {
 		},
 		selectTarget: 1,
 		async content(event, trigger, player) {
+			player.playEffectOL(lib.skill.YourWorth_yzs.Effect);
 			player.addMark("YourWorth_yzs_used", 1, false)
 			event.targets[0].addSkill("YourWorth_yzs_phase")
 			if (event.targets[0] != player) await player.loseHp();
@@ -7380,6 +7543,24 @@ const skills = {
 	},
 	//SCP-096
 	kuangbao_yzs: {
+		Effect: player => {
+			if (!player?.animate) return;
+			const id = "kuangbao_yzs_roar";
+			player.getAnimations().find(anim => anim.id === id)?.cancel();
+			// 按原怒吼音效每约 0.2 秒的强弱变化抖动，尾音逐渐收力。
+			const power = [0.45, 0.73, 0.82, 0.89, 0.83, 0.8, 0.94, 0.86, 1, 1, 0.96, 0.79, 0.98, 0.7, 0.46, 0.28, 0.2, 0.12];
+			const rest = { translate: "0% 0%", rotate: "0deg" };
+			const frames = [rest];
+			for (let i = 0; i < power.length * 5; i++) {
+				const strength = power[Math.floor(i / 5)];
+				const x = (i % 2 ? -1 : 1) * (6 + 2 * Math.sin(i * 1.7)) * strength;
+				const y = 4.5 * Math.sin(i * 2.37 + 0.6) * strength;
+				const angle = 3.6 * Math.cos(i * 2.86) * strength;
+				frames.push({ translate: x + "% " + y + "%", rotate: angle + "deg" });
+			}
+			frames.push(rest);
+			player.animate(frames, { id, duration: 3657, composite: "add" });
+		},
 		group: ["kuangbao_yzs_phaseBegin", "kuangbao_yzs_phaseAfter"],
 		subSkill: {
 			phaseAfter: {
@@ -7407,6 +7588,7 @@ const skills = {
 					return event.skill == "kuangbao_yzs_phase"
 				},
 				async content(event, trigger, player) {
+					player.playEffectOL(lib.skill.kuangbao_yzs.Effect);
 					await player.draw()
 					player.addSkill(["kuangbao_yzs_wusheng", "kuangbao_yzs_paoxiao"])
 				}

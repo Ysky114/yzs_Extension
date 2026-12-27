@@ -6,6 +6,7 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
+import { playBlade, playHalfGhost, playEruption } from "./func/effects.js";
 // 奇点的秘密位置仅由结算端保存，不写入角色标记、storage 或联机同步数据。
 const yzsSingularityPositions = new WeakMap();
 /** @type { importCharacterConfig['skill'] } */
@@ -8189,6 +8190,9 @@ const skills = {
 	},
 	//漏瑚
 	yzs_ronghuo: {
+		playEruption,
+		Eruption: player => lib.skill.yzs_ronghuo?.playEruption?.(player, false),
+		FireEruption: player => lib.skill.yzs_ronghuo?.playEruption?.(player, true),
 		group: ["yzs_ronghuo_use", "yzs_ronghuo_die", "yzs_ronghuo_zhuque","yzs_ronghuo_effect"],
 		subSkill: {
 			die: {
@@ -8372,12 +8376,14 @@ const skills = {
 		},
 		async content(event, trigger, player) {
 			trigger.yzs_ronghuo = true;
+			const fire = trigger.hasNature("fire");
+			player.playEffectOL(fire ? lib.skill.yzs_ronghuo.FireEruption : lib.skill.yzs_ronghuo.Eruption);
 			let result = await player.draw(Math.min(trigger.num,5)).forResult();
 			if (result?.cards?.length) {
 				game.broadcastAll(cards => {
 					cards.forEach(card => card.addGaintag("yzs_ronghuo"));
 				}, result.cards);
-				if (trigger.hasNature("fire")) {
+				if (fire) {
 					const next = game.createEvent("faceUpCard");
 					next.player = player;
 					next.cards = result.cards;
@@ -9079,6 +9085,11 @@ const skills = {
 	},
 	//魂魄妖梦
 	yzs_halfGhost: {
+		playHalfGhost,
+		// 由结算端选定本次分支，各端只接收角色，不读取手牌或猜测转换状态。
+		ExchangeEffect: player => lib.skill.yzs_halfGhost?.playHalfGhost?.(player, "exchange"),
+		HumanEffect: player => lib.skill.yzs_halfGhost?.playHalfGhost?.(player, "human"),
+		SpiritEffect: player => lib.skill.yzs_halfGhost?.playHalfGhost?.(player, "spirit"),
 		group: ["yzs_halfGhost_start", "yzs_halfGhost_phase", "yzs_halfGhost_fuka"],
 		subSkill: {
 			fuka: {
@@ -9091,6 +9102,7 @@ const skills = {
 					await player.draw();
 					let cards = player.getExpansions("yzs_halfGhost");
 					let handcards = player.getCards("h");
+					if (cards.length || handcards.length) player.playEffectOL(lib.skill.yzs_halfGhost.ExchangeEffect);
 					let next = player.addToExpansion(handcards, player, "giveAuto")
 					next.gaintag.add("yzs_halfGhost")
 					next.untrigger(true);
@@ -9127,6 +9139,7 @@ const skills = {
 					player.yzs_addPP()
 					let cards = player.getExpansions("yzs_halfGhost");
 					let handcards = player.getCards("h");
+					if (cards.length || handcards.length) player.playEffectOL(lib.skill.yzs_halfGhost.ExchangeEffect);
 					let next = player.addToExpansion(handcards, player, "giveAuto")
 					next.gaintag.add("yzs_halfGhost")
 					next.untrigger(true);
@@ -9198,15 +9211,20 @@ const skills = {
 			player.changeZhuanhuanji("yzs_halfGhost");
 			const storage = player.storage["yzs_halfGhost"];
 			if (!storage) {
+				player.playEffectOL(lib.skill.yzs_halfGhost.SpiritEffect);
 				let list = ["phaseUse|yzs_halfGhost"];
 				const next = player.insertPhase("yzs_halfGhost");
 				next.set("phaseList", list);
 			} else {
+				player.playEffectOL(lib.skill.yzs_halfGhost.HumanEffect);
 				await player.draw(2);
 			}
 		}
 	},
 	yzs_zhanwang: {
+		playBlade,
+		HakurouEffect: player => lib.skill.yzs_zhanwang?.playBlade?.(player, [], false),
+		RoukanEffect: (player, ...targets) => lib.skill.yzs_zhanwang?.playBlade?.(player, targets, true),
 		group: ["yzs_zhanwang_use","yzs_zhanwang_useAfter"],
 		subSkill: {
 			useAfter: {
@@ -9271,6 +9289,7 @@ const skills = {
 						"断迷剑「迷津慈航斩」", "符之二「心眼迷想斩」", "符之三「业风神闪斩」", "奥义「西行春风斩」", "空观剑「六根清净斩」", "转生剑「圆心流转斩」",
 						].randomGet();
 					player.popup(words);
+					player.playEffectOL(lib.skill.yzs_zhanwang.RoukanEffect, ...event.targets);
 					await player.useCard({ name: trigger.card.name }, event.targets, event.cards);
 				},
 			},
@@ -9358,6 +9377,7 @@ const skills = {
 				"修罗剑「现世妄执」", "人界剑「悟入幻想」", "人世剑「大悟显晦」", "人神剑「俗谛常住」", "天上剑「天人之五衰」", "天界剑「七魄忌讳」",
 				"天神剑「三魂七魄」", "六道剑「一念无量劫」", "魂符「幽明的苦轮」", "魂魄「幽明求闻持聪明之法」","符之一「二重的苦轮」"].randomGet();
 			player.popup(words);
+			player.playEffectOL(lib.skill.yzs_zhanwang.HakurouEffect);
 		},
 		prompt(links, player) {
 			return `你可消耗1点${get.poptip("yzs_PP")}以将手牌当做【无懈可击】使用，抵消的牌结算结束后，若为单目标即时牌，你可消耗1点${get.poptip("yzs_PP")}，将1张“半灵”牌当做此牌使用`;

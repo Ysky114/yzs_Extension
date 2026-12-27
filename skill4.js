@@ -6,6 +6,7 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
+import { barrier } from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//娜娜奇
@@ -7904,6 +7905,150 @@ const skills = {
 		}
 	},
 	shantianji_yzs: {
+		Effect: (player, ...targets) => lib.skill.shantianji_yzs?.playPillar?.(player, targets),
+		playPillar(player, targets) {
+			// 每次只生成一组碎片轨迹，联机各端按相同的初速度播放。
+			const noise = n => Math.abs((Math.sin(n * 78.233) * 43758.5453) % 1);
+			const shards = Array.from({ length: 44 }, (_, i) => ({
+				vx: (i % 2 ? -1 : 1) * (50 + 270 * noise(i + 1)),
+				vy: 64 + 405 * noise(i + 51),
+				size: 0.8 + 5.8 * noise(i + 101) ** 2,
+				spin: 4 + 13 * noise(i + 151),
+			}));
+			lib.skill.MasterSpark_yzs.playSpellEffect(player, targets, 1680, ({ ctx, ends, ease, glow, star }, t) => {
+				if (!ends.length) return;
+				const rise = ease((t - 0.07) / 0.1), travel = ease((t - 0.12) / 0.28);
+				const impact = ease((t - 0.37) / 0.07), flash = impact * (1 - ease((t - 0.44) / 0.16));
+				const fade = ease((t - 0.55) / 0.32);
+				const matrix = ctx.getTransform();
+				const top = -matrix.f / matrix.d;
+				// 斧光先在出手处挑起，柱脚沿地面向各目标疾走。
+				if (t < 0.32) {
+					ctx.save();
+					ctx.globalAlpha *= 1 - ease((t - 0.12) / 0.2);
+					ctx.rotate((ends[0].x < 0 ? -1 : 1) * (ease(t / 0.14) * 2.4 - 1.2));
+					glow(0, 0, 124, "#ffaf12db");
+					ctx.beginPath();
+					ctx.moveTo(-85, 34);
+					ctx.bezierCurveTo(-3, 57, 74, 3, 83, -87);
+					ctx.bezierCurveTo(91, 26, 4, 78, -85, 34);
+					ctx.fillStyle = "#fffde4";
+					ctx.strokeStyle = "#ffd532";
+					ctx.lineWidth = 2;
+					ctx.stroke();
+					ctx.fill();
+					star(0, 0, 75, 0, "#fffff0", 4, 0.095);
+					ctx.restore();
+				}
+				if (!rise) return;
+				for (const end of ends) {
+					const x = end.x * travel, y = end.y * travel;
+					const dir = end.x < 0 ? -1 : 1;
+					const width = rise * (28 + 26 * impact + 22 * flash) * (1 - 0.976 * fade);
+					const height = (y - top + 48) * rise;
+					// 留下逐渐熄灭的金色斩痕，尾端在命中后追上柱脚。
+					if (travel > 0 && t < 0.64) {
+						ctx.save();
+						ctx.translate(0, 20);
+						ctx.rotate(Math.atan2(y, x));
+						const length = Math.hypot(x, y), tail = ease((t - 0.32) / 0.32);
+						ctx.globalAlpha *= 1 - tail;
+						for (const [w, color] of [[17, "#ff92042e"], [7, "#ffc00099"], [2.5, "#fffcc4"]]) {
+							ctx.beginPath();
+							ctx.moveTo(length * tail, 0);
+							ctx.lineTo(length, -w);
+							ctx.lineTo(length, w);
+							ctx.fillStyle = color;
+							ctx.fill();
+						}
+						ctx.restore();
+					}
+
+					ctx.save();
+					ctx.translate(x, y + 20);
+					// 柱身始终冲向屏幕上方。命中后白芯膨胀，金边向内收束成斜线。
+					ctx.save();
+					ctx.transform(1, 0, dir * (0.19 + 0.29 * fade), 1, 0, 0);
+					const halo = width + 42 * rise * (1 - 0.78 * fade);
+					const light = ctx.createLinearGradient(-halo, 0, halo, 0);
+					light.addColorStop(0, "#ff850000");
+					light.addColorStop(0.5, "#ffbd00ed");
+					light.addColorStop(1, "#ff850000");
+					ctx.fillStyle = light;
+					ctx.fillRect(-halo, -height, halo * 2, height);
+					const shaft = (base, tip, color) => {
+						ctx.beginPath();
+						ctx.moveTo(-base, 0);
+						ctx.lineTo(-tip, -height * (0.7 + rise * 0.3));
+						ctx.lineTo(0, -height);
+						ctx.lineTo(tip, -height * (0.7 + rise * 0.3));
+						ctx.lineTo(base, 0);
+						ctx.quadraticCurveTo(0, base * 0.42, -base, 0);
+						ctx.fillStyle = color;
+						ctx.fill();
+					};
+					const tip = width * (0.63 - 0.32 * fade) * rise;
+					shaft(width, tip, "#ffa50b");
+					shaft(width * 0.96, tip * 0.95, "#ffe32d");
+					shaft(width * 0.84, tip * 0.8, "#fff69a");
+					shaft(width * 0.74, tip * 0.67, "#fffef6");
+					// 细碎流光沿着两侧升起，收束后金屑留在空中。
+					for (let i = 0; i < 38; i++) {
+						const u = (i * 0.618 + t * (0.7 + i % 5 * 0.24)) % 1;
+						const dx = (i % 2 ? 1 : -1) * (width * (1 - u) + tip * u + (i % 7) * (2 + fade * 2));
+						ctx.fillStyle = i % 3 ? "#fff8a5" : "#ffc324";
+						ctx.fillRect(dx, -u * height, 0.8 + i % 3 * 0.5, (2 + i % 6 * 4) * (1 - fade * 0.88));
+					}
+					ctx.restore();
+
+					ctx.save();
+					ctx.globalCompositeOperation = "lighter";
+					if (rise < 1) glow(-dir * 0.19 * height, -height, 48 * rise, "#fff38a");
+					glow(0, -12, width * 2.6, "#ffaf00ad");
+					glow(0, 0, width * 1.4, "#fff8b0");
+					glow(0, -20, 230 * flash, "#fff9e6fa");
+					ctx.save();
+					ctx.scale(1, 0.22);
+					glow(0, 0, width * 2.7, "#ffc530db");
+					ctx.restore();
+					// 柱脚迸出短促的斜向刃光，命中瞬间向两侧撕开。
+					for (let i = 0; i < 14; i++) {
+						const ray = shards[i];
+						const length = width * (1.1 + ray.size * 0.18) * (1 + flash * 0.7);
+						ctx.beginPath();
+						ctx.moveTo(-width * 0.23, 0);
+						ctx.lineTo(length * ray.vx / 300, -length * (ray.vy - 132) / 325);
+						ctx.lineTo(width * 0.28, width * 0.15);
+						ctx.fillStyle = i % 3 ? "#ffffeed4" : "#ffec85c7";
+						ctx.fill();
+					}
+					ctx.restore();
+					// 炸开的碎石先被照亮，随后翻滚落下。
+					if (impact) {
+						const age = (t - 0.37) / 0.63;
+						ctx.globalAlpha *= impact * (1 - ease((age - 0.55) / 0.45));
+						for (const { vx, vy, size: r, spin } of shards) {
+							ctx.save();
+							ctx.translate(vx * (age + 0.12), age * (380 * age - vy));
+							ctx.rotate(spin * (0.3 + age));
+							ctx.beginPath();
+							ctx.moveTo(-r, 0);
+							ctx.lineTo(-0.3 * r, -(spin * 0.14) * r);
+							ctx.lineTo(r, 0.1 * r);
+							ctx.lineTo(0.25 * r, 0.8 * r);
+							ctx.closePath();
+							ctx.fillStyle = r > 2 && age > 0.08 ? "#342417" : "#fffbc2";
+							ctx.fill();
+							ctx.strokeStyle = "#ffbc36";
+							ctx.lineWidth = 0.7;
+							ctx.stroke();
+							ctx.restore();
+						}
+					}
+					ctx.restore();
+				}
+			});
+		},
 		group: ["shantianji_yzs_use"],
 		subSkill: {
 			use: {
@@ -7921,48 +8066,8 @@ const skills = {
 					}
 					if (trigger.card?.storage?.shantianji_yzs_directHit) {
 						trigger.directHit = game.filterPlayer();
-					}
-					if (trigger.baseDamage >= 2 && trigger.card?.storage?.shantianji_yzs_directHit) {
-						game.broadcastAll((player) => {
-							player.$skill("闪天击", "legend", "fire");
-							game.delay(2);
-							var imagePath = lib.assetURL + "/extension/一中杀/image/background/shantianji_yzs.png";
-							var duration = 2000;
-
-							var img = game.yzs_createEffectMedia("img");
-							img.src = imagePath;
-
-							img.style.position = "fixed";
-							img.style.left = "0";
-							img.style.top = "0";
-							img.style.width = "100%";
-							img.style.height = "100%";
-							img.style.objectFit = "cover";  // 保证图片覆盖且不变形（会裁剪）
-							img.style.zIndex = "0";
-							img.style.opacity = "0";
-							img.style.transition = "opacity 0.5s ease-out";
-							img.style.pointerEvents = "none";
-
-							// 添加到DOM
-							document.body.appendChild(img);
-
-							// 使用requestAnimationFrame确保过渡生效
-							requestAnimationFrame(function () {
-								// 触发透明度渐入效果
-								img.style.opacity = "0.7";
-							});
-
-							// 延迟后开始渐出
-							setTimeout(function () {
-								img.style.opacity = "0";
-								setTimeout(function () {
-									if (img.parentNode) {
-										img.remove();
-									}
-								}, 1000); // 等待1秒过渡完成后再移除
-							}, duration);
-
-						}, player);
+						if (trigger.baseDamage >= 2) player.$skill("闪天击", "legend", "fire");
+						if (trigger.targets?.length) player.playEffectOL(lib.skill.shantianji_yzs.Effect, ...trigger.targets);
 					}
 				},
 				sub: true,
@@ -10244,15 +10349,19 @@ const skills = {
 		forced: true,
 		popup: true,
 		async content(event, trigger, player) {
-			const targets = trigger.targets.filter(target => target.hasSkill("jiejie_yzs"));
+			const targets = [...new Set(trigger.targets)].filter(target => target !== player && target.hasSkill("jiejie_yzs"));
+			if (!targets.length) return;
 			player.line(targets);
-			for (const target of targets) {
-				if(target!=player)target.removeSkill("jiejie_yzs")
-				//await player.discardPlayerCard(target, 'he')
-			}
+			for (const target of targets) target.removeSkill("jiejie_yzs");
+			// 同一张牌破除多人的结界时，各端只播放一次碎裂声。
+			const removed = targets.filter(target => !target.hasSkill("jiejie_yzs"));
+			if (removed.length) player.playEffectOL(lib.skill.jiejie_yzs.ShatterEffect, ...removed);
 		},
 	},
 	jiejie_yzs: {
+		Effect: player => lib.skill.jiejie_yzs?.playBarrier?.([player], false),
+		ShatterEffect: (caster, ...targets) => lib.skill.jiejie_yzs?.playBarrier?.(targets, true),
+		playBarrier: barrier,
 		group: ["jiejie_yzs_lose"],
 		subSkill: {
 			lose: {
@@ -10281,8 +10390,9 @@ const skills = {
 			if (event.player?.hasSkill("kanpo_yzs") && event.card.isCard) return false;
 			return get.type2(event.card?.name) == "trick"
 		},
-		content: function () {
+		async content(event, trigger, player) {
 			trigger.cancel();
+			player.playEffectOL(lib.skill.jiejie_yzs.Effect);
 		},
 		ai: {
 			notrick: true,
