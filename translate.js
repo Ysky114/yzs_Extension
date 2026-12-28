@@ -788,12 +788,12 @@ const translates = {
 
 	callSpring_yzs: "报春",
 	callSpring_yzs_global:"报春",
-	callSpring_yzs_info:`每回合限1次：场上角色的出牌阶段，其可重铸任意张不同类型的手牌，然后你依次执行前X项：①弃置1张手牌 ②获得其中1张 ③使用其中1张。（X为其重铸牌数）`,
+	callSpring_yzs_info:`每回合限1次：场上角色的出牌阶段，其可重铸任意张手牌，然后你依次执行前X项：①弃置1张手牌 ②获得其中1张 ③使用其中1张。（X为其重铸牌数）`,
 	SurpriseSpring_yzs: "惊喜之春",
 	SurpriseSpring_yzs_info: `觉醒技：你失去过牌的回合结束时，你可将1张手牌当做【桃】或【无中生有】对任意角色使用，然后若你无手牌，你觉醒：反转${get.poptip("callSpring_yzs")}选项顺序并摸2张牌。`,
 	callSpring_yzs_awaken: "报春",
 	callSpring_yzs_awaken_global:"报春",
-	callSpring_yzs_awaken_info: `每回合限1次：场上角色的出牌阶段，其可重铸任意张不同类型的手牌，然后你依次执行前X项：①使用其中1张 ②获得其中1张 ③弃置1张手牌。（X为其重铸牌数）`,
+	callSpring_yzs_awaken_info: `每回合限1次：场上角色的出牌阶段，其可重铸任意张手牌，然后你依次执行前X项：①使用其中1张 ②获得其中1张 ③弃置1张手牌。（X为其重铸牌数）`,
 
 	quanbing_yzs: "权柄",
 	quanbing_yzs_down:"权柄(暗)",
@@ -2169,7 +2169,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_xuanren: `旋刃`,
 	yzs_xuanren_info: `转换技：你可将【杀】当做【闪】、【闪】当做普通【杀】使用或打出。若转化牌名为【①闪②杀】，你摸2张牌，然后你可弃1张基本牌以转换本技能。`,
 	yzs_litijidong: `立体机动`,
-	yzs_litijidong_info: `你于回合内/外使用或打出牌结算后，你可刷新出【杀】数/与上家交换座次并弃置其1张牌。若不为转化牌，本技能本回合失效，然后你可转换${get.poptip("yzs_xuanren")}。`,
+	yzs_litijidong_info: `你于回合内/外使用或打出牌结算后，你可刷新出【杀】数/与邻家交换座次并弃置其1张牌。若不为转化牌，本技能本回合失效，然后你可转换${get.poptip("yzs_xuanren")}。`,
 
 	yzs_weixin: `伪心`,
 	yzs_weixin_info: `你可将【杀】当做【桃】使用。此牌结算后你可对目标造成X+1点伤害（X为其成为本技能目标次数），则你不可再对其发动本技能。`,

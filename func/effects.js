@@ -1597,6 +1597,58 @@ if (typeof customElements !== "undefined" && !customElements.get("yzs-ronghuo-ma
 }
 // #endregion
 
+// #region SCP-096【狂暴】【咆哮】
+// 0 为额外回合的长吼，1、2 为连续出杀的两段咆哮。每帧约 40ms，强度按各自录音的响度归一化。
+const roarProfiles = [
+	[3657, [45, 73, 82, 89, 83, 80, 94, 86, 100, 100, 96, 79, 98, 70, 46, 28, 20, 12].flatMap(n => Array(5).fill(n))],
+	[2717, [
+		0, 9, 48, 66, 79, 84, 79, 88, 82, 55, 24, 22, 17, 16, 20, 25, 26, 29, 14, 8,
+		12, 13, 12, 15, 25, 12, 24, 40, 37, 53, 38, 20, 19, 16, 12, 15, 9, 9, 6, 7,
+		10, 5, 4, 4, 4, 5, 3, 3, 10, 37, 100, 90, 90, 52, 35, 19, 16, 16, 14, 14,
+		5, 4, 2, 0, 0, 0, 0, 0,
+	]],
+	[1593, [
+		2, 8, 15, 22, 71, 100, 73, 67, 67, 63, 53, 54, 50, 50, 48, 46, 45, 47, 44, 50,
+		49, 52, 47, 49, 37, 43, 44, 43, 32, 47, 36, 41, 43, 40, 44, 36, 43, 43, 57, 10,
+	]],
+];
+
+export function playRoar(player, variant = 0, audio) {
+	if (!player?.animate) return;
+	const id = "kuangbao_yzs_roar";
+	// 快速连杀时只重启自己的抖动，保留横置、选中和换位等变换。
+	player.getAnimations().find(anim => anim.id === id)?.cancel();
+	const [duration, power] = roarProfiles[variant];
+	const rest = { translate: "0% 0%", rotate: "0deg" };
+	const frames = [rest];
+	for (let i = 0; i < power.length; i++) {
+		const strength = power[i] / 100;
+		const x = (i % 2 ? -1 : 1) * (6 + 2 * Math.sin(i * 1.7)) * strength;
+		const y = 4.5 * Math.sin(i * 2.37 + 0.6) * strength;
+		const angle = 3.6 * Math.cos(i * 2.86) * strength;
+		frames.push({ translate: x + "% " + y + "%", rotate: angle + "deg" });
+	}
+	frames.push(rest);
+	const motion = player.animate(frames, { id, duration, composite: "add" });
+	// 首次解码时 playing 可能早于实际起音，按本机音轨进度取帧。无语音时动画自行播放。
+	if (audio && !audio.error) {
+		motion.pause();
+		const start = performance.now();
+		const sync = now => {
+			if (motion.playState === "idle") return;
+			const time = audio.currentTime * 1000;
+			if (audio.ended || time >= duration) return motion.finish();
+			// 音频缺失、被拦截或中途停滞时，不让武将牌定格在倾斜状态。
+			if (audio.error || now - start - time > 750) return motion.play();
+			motion.currentTime = time;
+			requestAnimationFrame(sync);
+		};
+		requestAnimationFrame(sync);
+	}
+	return motion;
+}
+// #endregion
+
 // #region 六魂花的试炼与战败
 // 游戏和本地演示共用一条时间轴。组件只处理画面，外部负责结算和播放进度。
 if (typeof customElements !== "undefined" && !customElements.get("yzs-soul-orbit")) {

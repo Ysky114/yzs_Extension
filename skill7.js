@@ -5595,6 +5595,14 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 				}, 2000);
 			}, player);
 		},
+		isTimeStopTurn(event, player) {
+			const turn = event?.getParent("phase", true, true);
+			if (turn) return turn.player === player && turn.skill === "yzs_TheWorld";
+			// 联机客机选牌时只收到直接上级阶段，完整回合可能没有传过来。
+			if (!game.online) return false;
+			const phase = event?.getParent("phaseUse", true, true);
+			return phase?.player === player && phase._extraPhaseReason === "yzs_TheWorld";
+		},
 		group: ["yzs_TheWorld_buff1", "yzs_TheWorld_start", "yzs_TheWorld_kill"],
 		subSkill: {
 			buff1: {
@@ -5723,10 +5731,20 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			const next = player.insertPhase("yzs_TheWorld");
 			next.set("yzsTheWorldPhase", event.cost_data);
 			next.set("phaseList", [event.cost_data + "|yzs_TheWorld"]);
+			if (event.cost_data === "phaseDraw") {
+				// 只给本次插入的摸牌阶段加算，后续技能失效也不会影响已经发动的【世界】。
+				next.pushHandler("onNextPhaseDraw", (draw, { state }) => {
+					// 第 0 步结束于 phaseDrawBegin1 之后，保留其他技能的固定摸牌数和加减值。
+					if (state !== "end" || draw.step !== 0 || draw.numFixed) return;
+					if (draw.player === player && draw._extraPhaseReason === "yzs_TheWorld") {
+						draw.num += player.maxHp - 2;
+					}
+				});
+			}
 		}
 	},
 	yzs_TheWorld_buff: {
-		group: ["yzs_TheWorld_buff_draw", "yzs_TheWorld_buff_damage1", "yzs_TheWorld_buff_end","yzs_TheWorld_buff_dying"],
+		group: ["yzs_TheWorld_buff_damage1", "yzs_TheWorld_buff_end", "yzs_TheWorld_buff_dying"],
 		subSkill: {
 			dying: {
 				priority: 51,
@@ -5742,20 +5760,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					}, audio);
 				}
 			},
-			draw: {
-				priority: 14,
-				trigger: {
-					player: "phaseDrawBegin2",
-				},
-				popup: false,
-				forced: true,
-				filter(event, player) {
-					return !event.numFixed;
-				},
-				async content(event, trigger, player) {
-					trigger.num += player.maxHp - 2;
-				},
-			},
 			damage1: {
 				priority: 72,
 				marktext: "时",
@@ -5770,7 +5774,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					source:"damageBefore"
 				},
 				filter(event, player) {
-					return true;
+					return lib.skill.yzs_TheWorld.isTimeStopTurn(event, player);
 				},
 				async content(event, trigger, player) {
 					trigger.cancel();
@@ -5797,8 +5801,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 						lib.skill.yzs_TheWorld.endTimeStop(player);
 						return;
 					}
-					// 正常结算后，回合退出时不再重复播放结束特效或结算伤害。
-					if (!player.hasSkill("yzs_TheWorld_buff")) return;
+					// addSkill 直接写入 skills。暂时失效仍要清理，已移除则跳过重复结算。
+					if (!player.skills.includes("yzs_TheWorld_buff")) return;
 					player.removeSkill("yzs_TheWorld_buff");
 					if (_status.yzs_TheWorld === player) {
 						if (!game.hasPlayer(cur => cur.countMark("yzs_TheWorld_buff_damage1") >= cur.hp)) {
@@ -5835,7 +5839,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		mod: {
 			cardUsable: function (card, player, num) {
-				if (card.name == 'sha') return num + player.maxHp - 1;
+				if (card.name === "sha" && lib.skill.yzs_TheWorld.isTimeStopTurn(_status.event, player)) {
+					return num + player.maxHp - 1;
+				}
 			},
 		},
 		priority: 14,
@@ -5847,7 +5853,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			player: "useCard",
 		},
 		filter(event, player) {
-			return true
+			return lib.skill.yzs_TheWorld.isTimeStopTurn(event, player);
 		},
 		async content(event, trigger, player) {
 			if (get.tag(trigger.card, "damage")) {
@@ -6407,64 +6413,70 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		},
 		audio: "ext:一中杀/audio/skill:1",
 		trigger: { player: ["useCardAfter", "respondAfter"] },
-		nobracket:true,
+		nobracket: true,
+		getTargets(player) {
+			if (player === _status.currentPhase) return [player];
+			return [player.getPrevious(), player.getNext()].filter((target, index, list) =>
+				target?.isIn() && target !== player && list.indexOf(target) === index
+			);
+		},
 		filter(event, player) {
-		//	if (get.type(event.card) !== "basic") return false;
-			if (player === _status.currentPhase) {
-				return true
-			}
-			const target = player.getPrevious();
-			return !!target?.isIn()
+			return lib.skill.yzs_litijidong.getTargets(player).length > 0;
 		},
-		risksSkippingTurn(player, previous = player.getPrevious()) {
-			// 单挑时上下家是同一人，交换座次不改变行动顺序。
-			return previous === _status.currentPhase && previous !== player.getNext();
-		},
-		frequent(event, player) {
+		async cost(event, trigger, player) {
+			const targets = lib.skill.yzs_litijidong.getTargets(player);
 			const current = _status.currentPhase;
-			// filter 已限定基本牌。回合内使用或打出转化牌都可无损刷新。
+			const converted = get.is.convertedCard(trigger.card);
+			let prompt, detail = converted ? "此牌为转化牌，本回合仍可发动。" : "发动后本技能本回合失效。";
+			let prefer = null, avoid = null;
 			if (current === player) {
-				return get.is.convertedCard(event.card);
+				prompt = "立体机动：选择自己，刷新出【杀】数";
+				detail = "当前计入次数的【杀】有" + player.countUsed("sha") + "张。" + detail;
+			} else {
+				prompt = "立体机动：选择上家或下家，与其交换座次并弃置其一张牌";
+				const previous = player.getPrevious(), next = player.getNext();
+				// 回合结束时按行动者的新座次顺延。单挑时交换座次不改变行动顺序。
+				if (previous !== next && targets.includes(current)) {
+					if (current === next) {
+						prefer = next;
+						detail += "下家正在行动，与其换位后你可紧接着行动。";
+					} else {
+						avoid = previous;
+						detail += "上家正在行动，与其换位可能错过接下来的回合。";
+					}
+				}
 			}
-			return !!current && !lib.skill.yzs_litijidong.risksSkippingTurn(player);
-		},
-		logTarget(event, player) {
-			if (player !== _status.currentPhase) return player.getPrevious();
-		},
-		prompt(event, player) {
-			if (player === _status.currentPhase) return "是否发动【立体机动】刷新出【杀】数？";
-			return "是否发动【立体机动】弃置上家" + get.translation(player.getPrevious()) + "一张牌并与其交换座次？";
-		},
-		prompt2(event, player) {
-			let text = get.is.convertedCard(event.card) ? "此牌为转化牌，本回合仍可发动。" : "发动后本技能本回合失效。";
-			if (player === _status.currentPhase) {
-				text = "当前计入次数的【杀】有" + player.countUsed("sha") + "张。" + text;
-			} else if (lib.skill.yzs_litijidong.risksSkippingTurn(player)) {
-				text += "上家正在进行回合，换位可能令你错过接下来的回合。";
-			}
-			return text;
-		},
-		check(event, player) {
-			if (player === _status.currentPhase) return player.countUsed("sha") > 0;
-			const target = player.getPrevious();
-			if (!target || lib.skill.yzs_litijidong.risksSkippingTurn(player, target)) return false;
-			return get.effect(target, { name: "guohe_copy2" }, player, player) > 0;
+			event.result = await player.chooseTarget(prompt)
+				.set("prompt2", detail)
+				.set("candidates", targets)
+				.set("filterTarget", (card, current, target) => get.event().candidates.includes(target))
+				.set("converted", converted)
+				.set("prefer", prefer)
+				.set("avoid", avoid)
+				.set("ai", target => {
+					const { player, converted, prefer, avoid } = get.event();
+					if (target === player) return converted || player.countUsed("sha") > 0 ? 1 : 0;
+					if (prefer) return target === prefer ? 10 : 0;
+					if (target === avoid || !target.countDiscardableCards(player, "he")) return 0;
+					return get.effect(target, { name: "guohe_copy2" }, player, player);
+				})
+				.forResult();
 		},
 		async content(event, trigger, player) {
 			const skill = lib.skill.yzs_litijidong;
+			const target = event.targets[0];
 			const converted = get.is.convertedCard(trigger.card);
 			if (!converted) player.tempBanSkill("yzs_litijidong");
-			if (player === _status.currentPhase) {
+			if (target === player) {
 				player.getStat("card").sha = 0;
 				player.playEffectOL(skill.ReloadEffect);
 				game.log(player, "刷新了出【杀】数");
-			} else {
-				const target = event.targets[0];
+			} else if (player.isIn() && target?.isIn()) {
 				// 先在各客户端记录换位前的两个坐标，钩爪抵达后再交换座次。
 				player.playEffectOL(skill.GrappleEffect, target);
 				await game.delay(0, 260);
-				game.broadcastAll((current, previous) => game.swapSeat(current, previous), player, target);
-				if (target.countDiscardableCards(player, "he") > 0)await player.discardPlayerCard(target, "he", 1, true)
+				game.broadcastAll((current, neighbor) => game.swapSeat(current, neighbor), player, target);
+				if (target.countDiscardableCards(player, "he") > 0) await player.discardPlayerCard(target, "he", 1, true);
 			}
 			if (!converted && player.isIn() && player.hasSkill("yzs_xuanren")) {
 				const result = await player.chooseTarget(`立体机动：你可选择自己转换${get.poptip("yzs_xuanren")}`)

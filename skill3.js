@@ -6,7 +6,7 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
-import { chest } from "./func/effects.js";
+import { chest, playRoar } from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//吟唱
@@ -7543,23 +7543,13 @@ const skills = {
 	},
 	//SCP-096
 	kuangbao_yzs: {
-		Effect: player => {
-			if (!player?.animate) return;
-			const id = "kuangbao_yzs_roar";
-			player.getAnimations().find(anim => anim.id === id)?.cancel();
-			// 按原怒吼音效每约 0.2 秒的强弱变化抖动，尾音逐渐收力。
-			const power = [0.45, 0.73, 0.82, 0.89, 0.83, 0.8, 0.94, 0.86, 1, 1, 0.96, 0.79, 0.98, 0.7, 0.46, 0.28, 0.2, 0.12];
-			const rest = { translate: "0% 0%", rotate: "0deg" };
-			const frames = [rest];
-			for (let i = 0; i < power.length * 5; i++) {
-				const strength = power[Math.floor(i / 5)];
-				const x = (i % 2 ? -1 : 1) * (6 + 2 * Math.sin(i * 1.7)) * strength;
-				const y = 4.5 * Math.sin(i * 2.37 + 0.6) * strength;
-				const angle = 3.6 * Math.cos(i * 2.86) * strength;
-				frames.push({ translate: x + "% " + y + "%", rotate: angle + "deg" });
-			}
-			frames.push(rest);
-			player.animate(frames, { id, duration: 3657, composite: "add" });
+		playRoar,
+		Effect: (player, variant = 0) => {
+			const skill = variant ? "kuangbao_yzs_paoxiao" : "kuangbao_yzs_phaseBegin";
+			const path = get.Audio.skill({ skill, player }).fileList[variant ? variant - 1 : 0];
+			// 已在各端执行，不再广播语音。仍由引擎处理音量、静音、重复播放和录像。
+			const audio = game.trySkillAudio(skill, player, true, true, { audio: path });
+			lib.skill.kuangbao_yzs.playRoar(player, variant, audio);
 		},
 		group: ["kuangbao_yzs_phaseBegin", "kuangbao_yzs_phaseAfter"],
 		subSkill: {
@@ -7578,7 +7568,10 @@ const skills = {
 				}
 			},
 			phaseBegin: {
-				audio: "ext:一中杀/audio/skill:1",
+				audio: "ext:一中杀/audio/skill:1:MP3",
+				logAudio() {
+					return null; // 由 Effect 在实际起音时同步抖动。
+				},
 				forced: true,
 				priority: 96,
 				trigger: {
@@ -7881,8 +7874,15 @@ const skills = {
 				},
 			},
 			paoxiao: {
-				audio: "ext:一中杀/audio/skill:2",
+				audio: "ext:一中杀/audio/skill:2:MP3",
 				name: "咆哮",
+				is096(player) {
+					return player && [player.name, player.name1, player.name2].includes("SCP096_yzs");
+				},
+				logAudio(event, player, triggername) {
+					// 仅 096 发动时改由下方广播播放一次，保留其他武将和图鉴的原生语音。
+					return triggername === "useCard1" && this.is096(player) ? null : this.audio;
+				},
 				priority: 96,
 				trigger: {
 					player: "useCard1",
@@ -7893,6 +7893,9 @@ const skills = {
 				},
 				async content(event, trigger, player) {
 					trigger.audioed = true;
+					if (!lib.skill.kuangbao_yzs_paoxiao.is096(player)) return;
+					// 房主统一选音，各端用本机的音频和动画，避免两段不同长度的吼声错配。
+					game.broadcastAll(lib.skill.kuangbao_yzs.Effect, player, get.rand(1, 2));
 				},
 				mod: {
 					cardUsable(card, player, num) {

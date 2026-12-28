@@ -11485,7 +11485,7 @@ const skills = {
 		}
 	},
 	callSpring_yzs_global: {
-		prompt: "你可重铸任意张不同类型的手牌，然后 莉莉霍瓦特 依次执行前X项：①弃置1张手牌 ②获得其中1张 ③使用其中1张。（X为你重铸牌数）",
+		prompt: "你可重铸任意张手牌，然后 莉莉霍瓦特 依次执行前X项：①弃置1张手牌 ②获得其中1张 ③使用其中1张。（X为你重铸牌数）",
 		enable: "phaseUse",
 		position: "h",
 		usable: 1,
@@ -11497,6 +11497,7 @@ const skills = {
 		},
 		filterCard(card, player) {
 			if (!player.canRecast(card)) return false;
+			return true;
 			return !ui.selected.cards.some(cardx => get.type(cardx, player) == get.type(card, player));
 		},
 		selectCard: [0, Infinity],
@@ -11641,7 +11642,7 @@ const skills = {
 		}
 	},
 	callSpring_yzs_awaken_global: {
-		prompt: "你可重铸任意张不同类型的手牌，然后 莉莉霍瓦特 依次执行前X项：①使用其中1张 ②获得其中1张 ③弃置1张手牌。（X为你重铸牌数）",
+		prompt: "你可重铸任意张手牌，然后 莉莉霍瓦特 依次执行前X项：①使用其中1张 ②获得其中1张 ③弃置1张手牌。（X为你重铸牌数）",
 		enable: "phaseUse",
 		position: "h",
 		usable: 1,
@@ -11653,6 +11654,7 @@ const skills = {
 		},
 		filterCard(card, player) {
 			if (!player.canRecast(card)) return false;
+			return true;
 			return !ui.selected.cards.some(cardx => get.type(cardx, player) == get.type(card, player));
 		},
 		selectCard: [0, Infinity],
