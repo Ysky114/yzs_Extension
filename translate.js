@@ -215,7 +215,8 @@ const translates = {
 	yzs_Regulus:`雷古勒斯`,
 	yzs_Dio: `迪奥`,
 	yzs_Levi: `利威尔`,
-	yzs_Flowey:`小花`,
+	yzs_Flowey: `小花`,
+	yzs_mjAvengers: `校园众人`,
 
     // 技能台词
 
@@ -1039,7 +1040,7 @@ const translates = {
 	guangbo_yzs_info: `出牌阶段限1次：你摸1张牌，然后视为使用${get.poptip("wugu")}，因此获得红色牌的其他角色于本回合不可使用或打出牌。`,
 	CrimsonShadow_yzs: "红影",
 	CrimsonShadow_yzs_info: `锁定技：你杀死角色后令${get.poptip("guangbo_yzs")}发动次数上限+1。<br>
-    你受到非零伤害时，将伤害值改为X（你体力值向上取半数），或扣除全部空余体力上限以无效之`,
+    你受到非零伤害时，将伤害值改为X（你体力值向上取半数）并摸X张牌，或扣除全部空余体力上限以无效之`,
 	GuiltyDemon_yzs: "罪魔",
 	GuiltyDemon_yzs_info: `锁定技：你使用点数为字母的牌无次数距离限制。<br>你使用或打出牌时增加1点体力上限。<br>
     你的牌点数+X，然后对13取余（X为你已损体力值）。`,
@@ -1220,10 +1221,10 @@ const translates = {
 	此回合内你视为拥有${get.poptip("wusheng")}${get.poptip("paoxiao")}且使用牌仅可指定你或你本回合标记过的角色为目标。`,
 
 	haiyi_yzs: `骇移`,
-	haiyi_yzs_info: `隐匿技：你于自己回合内登场后，获得场上任意张装备。<br>一张目标不包含你的牌结算后，你摸1张牌，然后若你手牌数≥手牌上限，你弃1张牌，若为装备牌则你对使用者造成1点伤害，然后本技能本回合失效。`,
+	haiyi_yzs_info: `隐匿技：你于自己回合内登场后，获得场上任意张装备。<br>一张目标不包含你的牌结算后，你摸1张牌，然后若你手牌数>手牌上限，你弃1张牌，若为装备牌则你对使用者造成1点伤害，然后本技能本回合失效。`,
 
 	hairu_yzs: `骇入`,
-	hairu_yzs_info: `隐匿技：你于自己回合内登场后，可与1名其他角色交换手牌。<br>其他角色的手牌对你可见。<br>出牌阶段每名角色限1次：你可与1名与你手牌数之差≤1的其他角色交换手牌。`,
+	hairu_yzs_info: `隐匿技：你于自己回合内登场后，可与1名其他角色交换手牌。<br>其他角色的手牌对你可见。<br>出牌阶段每名角色限1次：你可与1名与你手牌数之差≤1的其他角色交换手牌，或令你自己摸2张牌。`,
 
 	chuyi_yzs: `除疫`,
 	chuyi_yzs_info: `隐匿技：你于自己回合内登场后，你可视为使用无距离限制的普通【杀】。<br>你令场上角色恢复体力时，可令恢复值+2，然后若其不为你且你已对其发动过本技能，你可令其死亡。你的【杀】造成伤害时可改为令受伤角色濒死。`,
@@ -2177,6 +2178,22 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_qiandun_info: `你的牌进入弃牌堆时，若其中包含本回合弃牌堆中已有的花色，你可摸2张牌，然后调离至本回合结束。`,
 	yzs_qiehun: `窃魂`,
 	yzs_qiehun_info: `锁定技：其他角色死亡后，你选择并获得1个“${get.poptip("yzs_qiehun_liuhun")}”技能。`,
+
+	yzs_zhapi: `扎啤`,
+	yzs_zhapi_info: `锁定技：每轮开始时，你获得${get.poptip("yzs_jinmang")}、${get.poptip("yzs_xiaoshi")}、${get.poptip("yzs_zhanjia")}、
+	${get.poptip("yzs_canting")}、${get.poptip("yzs_lvju")}其中之一，若均获得则获得${get.poptip("yzs_xiangzhi")}。`,
+	yzs_jinmang: `金蟒`,
+	yzs_jinmang_info: `限定技：出牌阶段，你可令1名角色将手牌全部替换为点数花色随机的【无中生有】，然后其余角色依次可将1张手牌当做无距离限制的【顺手牵羊】对其使用。`,
+	yzs_xiaoshi: `消食`,
+	yzs_xiaoshi_info: `限定技：出牌阶段，你可指定1名其他角色。直至其下回合结束前，其每使用1张牌时随机弃1张牌。`,
+	yzs_zhanjia: `战甲`,
+	yzs_zhanjia_info: `限定技：出牌阶段，你可从本局可出现的装备牌中按副类别各选1张，然后获得并装备之。`,
+	yzs_canting: `餐厅`,
+	yzs_canting_info: `限定技：${get.poptip("wuyongchang_yzs")}：你令所有角色的手牌替换为点数花色随机的${get.poptip("yzs_shit")}，然后所有角色不可使用或打出【翔】以外的牌直至其失去所有的【翔】。`,
+	yzs_lvju: `绿巨`,
+	yzs_lvju_info: `限定技：出牌阶段，你可摸X张牌，本回合你造成伤害+1、出【杀】数+X。(X为你已损体力值)`,
+	yzs_xiangzhi: `响指`,
+	yzs_xiangzhi_info:`限定技：出牌阶段，你可令所有其他角色50%概率死亡，然后你死亡。`,
 };
 
 export default translates;

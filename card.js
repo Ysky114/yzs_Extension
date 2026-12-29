@@ -3394,6 +3394,21 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 					}
 				},
 			},
+			yzs_shit: {
+				fullskin: true,
+				image: "ext:一中杀/image/card/yzs_shit.png",
+				type: "basic",
+				usable:1,
+				enable: true,
+				filterTarget(card, player, target) {
+					return player == target;
+				},
+				allowMultiple: false,
+				async content(event, trigger, player) {
+					game.broadcastAll((current, side) => lib.skill.yzs_xiaoshi?.playBrownSpray?.(current, side), player, get.rand(-1, 1));
+					game.trySkillAudio("yzs_xiaoshi_discard")
+				},
+			}
 		},
 		skill: {
 			//石中剑
@@ -4810,6 +4825,8 @@ game.import("card", function (lib, game, ui, get, ai, _status) {
 			yzs_wuxiaxian_wuxian_info: `${get.poptip("yzs_PPSkill")}：若当前未处于其他角色的领域内，你受到伤害时，可消耗2点${get.poptip("yzs_PP")}，无效之。`,
 			yzs_gift: `礼物`,
 			yzs_gift_info: `出牌阶段或你濒死时，对你自己使用：若你为“蕾蒂希娅”或你有${get.poptip("yzs_duoquliwu")}，你恢复1点体力并摸1张牌；否则你失去1点体力。你累计于弃牌阶段弃置此牌数≥3后死亡。`,
+			yzs_shit: `翔`,
+			yzs_shit_info:`出牌阶段限1次，对你自己使用。`,
 		},
 		list: [
 			["spade", 1, "juedou"], ["spade", 1, "shandian"], ["spade", 1, "guding"], ["spade", 1, "wugu"],

@@ -2867,7 +2867,7 @@ const skills = {
 		forced: true,
 		priority: 2,
 		trigger: {
-			player: "phaseAfter"
+			player: "phaseEnd"
 		},
 		filter(event, player) {
 			return player.countCards("h")==0&& !player.awakenedSkills.includes("Singularity_yzs")

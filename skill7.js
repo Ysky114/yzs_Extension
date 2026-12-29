@@ -6,7 +6,10 @@ import {
 	ai,
 	_status
 } from "../../noname.js";
-import { playPrisonRealm, sealDuration } from "./func/effects.js";
+import {
+	playPrisonRealm, sealDuration, playGoldenCoil, playDigestCircle, playBrownSpray,
+	playArmor, playGreenRoar, playSnap, snapDelay,
+} from "./func/effects.js";
 /** @type { importCharacterConfig['skill'] } */
 const skills = {
 	//蓄能
@@ -7006,6 +7009,478 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			await player.reinitCharacter(from, "SixSoulsFlowey_yzs");
 
 			await player.useSkill("SSF_Nightmare_yzs_start");
+		},
+	},
+	//校园众人
+	yzs_zhapi: {
+		derivation: ["yzs_jinmang", "yzs_xiaoshi", "yzs_zhanjia", "yzs_canting", "yzs_lvju", "yzs_xiangzhi"],
+		locked: true,
+		forced: true,
+		trigger: { global: "roundStart" },
+		getChoices(player) {
+			// 限定技发动后会失效，仍计入收集进度。集齐后的下一轮才轮到【响指】。
+			const list = lib.skill.yzs_zhapi.derivation;
+			const owned = player.getSkills(null, false, false);
+			const obtained = skill => player.getStorage("yzs_zhapi").includes(skill) || owned.includes(skill) || player.awakenedSkills.includes(skill);
+			const choices = list.slice(0, -1).filter(skill => !obtained(skill));
+			if (choices.length) return choices;
+			return obtained("yzs_xiangzhi") ? [] : ["yzs_xiangzhi"];
+		},
+		filter(event, player) {
+			return lib.skill.yzs_zhapi.getChoices(player).length > 0;
+		},
+		async content(event, trigger, player) {
+			const skill = lib.skill.yzs_zhapi;
+			const list = skill.getChoices(player);
+			if (!list.length) return;
+			let chosen = list[0];
+			if (list.length > 1) {
+				const result = await player.chooseControl(list)
+					.set("prompt", "扎啤：选择获得一个限定技")
+					.set("choiceList", list.map(name => "【" + get.translation(name) + "】" + get.skillInfoTranslation(name, player)))
+					.set("displayIndex", false)
+					.set("ai", () => {
+						const { controls, player } = get.event();
+						const score = lib.skill.yzs_zhapi.score;
+						return controls.reduce((a, b) => score(b, player) > score(a, player) ? b : a);
+					})
+					.forResult();
+				if (list.includes(result.control)) chosen = result.control;
+			}
+			if (!player.isIn()) return;
+			player.markAuto("yzs_zhapi", [chosen]);
+			await player.addSkills(chosen);
+		},
+		intro: {
+			content(storage) {
+				if (!storage?.length) return "尚未获得衍生技能";
+				return "已获得：" + storage.map(name => "【" + get.translation(name) + "】").join("、");
+			},
+		},
+		score(name, player) {
+			switch (name) {
+				case "yzs_zhanjia": return 9 - player.countCards("e") * 1.5;
+				case "yzs_lvju": return 3 + player.getDamagedHp() * 2 + Math.min(3, player.countCards("h", "sha"));
+				case "yzs_xiaoshi": return 2 + Math.min(6, game.filterPlayer(t => get.attitude(player, t) < 0)
+					.reduce((max, t) => Math.max(max, t.countCards("h")), 0));
+				case "yzs_jinmang": return 2 + Math.min(6, player.countCards("h"));
+				case "yzs_canting": return lib.skill.yzs_canting.score(player);
+			}
+			return 0;
+		},
+		async replaceHand(target, name) {
+			const cards = target.getCards("h");
+			if (!cards.length) return;
+			// 按本次实际失去的手牌数补牌，失去牌时额外获得的手牌不参与替换。
+			const move = target.loseToDiscardpile(cards);
+			await move;
+			const count = move.done?.hs?.length;
+			if (!count || !target.isAlive()) return;
+			const replacements = Array.from({ length: count }, () => game.createCard(name, lib.suit.randomGet(), get.rand(1, 13)));
+			// 已经交出手牌的角色即使在 loseAfter 触发【潜遁】，也应收到对应的新牌。
+			await target.gain(replacements, "draw").set("includeOut", true);
+		},
+	},
+	yzs_jinmang: {
+		playGoldenCoil,
+		limited: true,
+		audio: "ext:一中杀/audio/skill:1",
+		enable: "phaseUse",
+		filterTarget: true,
+		canSteal(card, player, target) {
+			if (game.checkMod(card, player, "unchanged", "cardEnabled2", player) === false) return false;
+			// 全场依次参与，只忽略距离，照常检查禁用和目标合法性。
+			return player.canUse(get.autoViewAs({ name: "shunshou" }, [card]), target, false);
+		},
+		async content(event, trigger, player) {
+			player.awakenSkill("yzs_jinmang");
+			const target = event.target;
+			target.playEffectOL(current => lib.skill.yzs_jinmang?.playGoldenCoil?.(current));
+			await lib.skill.yzs_zhapi.replaceHand(target, "wuzhong");
+			const canSteal = lib.skill.yzs_jinmang.canSteal;
+			for (const current of game.filterPlayer(t => t !== target).sortBySeat(player)) {
+				if (!target.isIn()) break;
+				if (!current.isIn() || !current.hasCard(card => canSteal(card, current, target), "h")) continue;
+				const result = await current.chooseCard("h", "金蟒：你可将一张手牌当【顺手牵羊】对" + get.translation(target) + "使用（无距离限制）")
+					.set("targetx", target)
+					.set("filterCard", (card, player) => lib.skill.yzs_jinmang.canSteal(card, player, get.event().targetx))
+					.set("ai", card => {
+						const { player, targetx } = get.event();
+						const viewAs = get.autoViewAs({ name: "shunshou" }, [card]);
+						if (get.effect(targetx, viewAs, player, player) <= 0) return 0;
+						return 8 - get.value(card, player);
+					})
+					.forResult();
+				if (!result.bool || !target.isIn() || !current.isIn()) continue;
+				const card = result.cards?.[0];
+				if (current.getCards("h").includes(card) && canSteal(card, current, target)) {
+					await current.useCard({ name: "shunshou" }, [card], target);
+				}
+			}
+		},
+		ai: {
+			order: 8,
+			result: {
+				target(player, target) {
+					const hand = target.countCards("h");
+					if (!hand) return 0;
+					const threats = game.countPlayer(t => t !== target && t.countCards("h") > 0 &&
+						get.attitude(t, target) < 0 && t.canUse({ name: "shunshou" }, target, false));
+					// 优先给自己或队友留下足够的【无中生有】，避免让敌人保留大量过牌。
+					if (get.attitude(player, target) < 0) return threats >= hand ? -1 : 0;
+					if (target.hp <= 1 && target !== player && !target.hasSkill("yzs_canting_lock")) return 0;
+					return Math.max(0, hand - threats) * (target === player ? 1.5 : 1);
+				},
+			},
+		},
+	},
+	yzs_xiaoshi: {
+		playDigestCircle,
+		playBrownSpray,
+		limited: true,
+		audio: "ext:一中杀/audio/skill:1",
+		enable: "phaseUse",
+		filterTarget: lib.filter.notMe,
+		async content(event, trigger, player) {
+			player.awakenSkill("yzs_xiaoshi");
+			player.playEffectOL((caster, target) => lib.skill.yzs_xiaoshi?.playDigestCircle?.(caster, target), event.target);
+			event.target.addTempSkill("yzs_xiaoshi_discard", { player: "phaseAfter" });
+		},
+		subSkill: {
+			discard: {
+				charlotte: true,
+				mark: true,
+				marktext: "食",
+				audio: "ext:一中杀/audio/skill:1",
+				intro: { content: "直到你的下一个回合结束，每使用一张牌时随机弃置一张手牌或装备牌。" },
+				trigger: { player: "useCard" },
+				forced: true,
+				filter(event, player) {
+					return player.countDiscardableCards(player, "he") > 0;
+				},
+				async content(event, trigger, player) {
+					const card = player.getDiscardableCards(player, "he").randomGet();
+					if (!card) return;
+					game.broadcastAll((current, side) => lib.skill.yzs_xiaoshi?.playBrownSpray?.(current, side), player, get.rand(-1, 1));
+					await player.discard(card);
+				},
+				ai: {
+					effect: {
+						player(card, player) {
+							if (typeof card === "string" || player.countCards("he") < 2) return;
+							if (card.name !== "tao" && !get.tag(card, "save")) return [1, -0.7];
+						},
+					},
+				},
+			},
+		},
+		ai: {
+			order: 10,
+			result: {
+				target(player, target) {
+					if (target.hasSkill("yzs_xiaoshi_discard") || target.isTurnedOver()) return 0;
+					return -1 - Math.min(5, target.countCards("h")) - target.countCards("e") * 0.5;
+				},
+			},
+		},
+	},
+	yzs_zhanjia: {
+		subSkill: {
+			backup: {
+				sub: true,
+				sourceSkill:"yzs_zhanjia",
+			}
+		},
+		playArmor,
+		limited: true,
+		audio: "ext:一中杀/audio/skill:1",
+		enable: "phaseUse",
+		equipment() {
+			// findCards 默认按本局牌名表 lib.inpile 筛选，已被摸走的装备仍可选。
+			return game.findCards((name, info) => info.type === "equip" && !name.startsWith("feichu_equip") &&
+				get.subtypes(name).length > 0);
+		},
+		slots(name) {
+			const combined = get.is.mountCombined();
+			return [...new Set(get.subtypes(name).map(type => combined && (type === "equip3" || type === "equip4") ? "equip3_4" : type))];
+		},
+		onChooseToUse(event) {
+			if (game.online || event.type !== "phase" || event.yzs_zhanjia) return;
+			const names = lib.skill.yzs_zhanjia.equipment().filter(name => event.player.canEquip(name, true));
+			event.set("yzs_zhanjia", names);
+		},
+		filter(event) {
+			return event.yzs_zhanjia?.length > 0;
+		},
+		chooseButton: {
+			dialog(event, player) {
+				const dialog = ui.create.dialog("战甲：每种可用装备栏各选择一张装备牌", "hidden");
+				const groups = new Map();
+				for (const name of event.yzs_zhanjia) {
+					const type = lib.skill.yzs_zhanjia.slots(name)[0];
+					if (!groups.has(type)) groups.set(type, []);
+					groups.get(type).push(name);
+				}
+				for (const type of [...groups.keys()].sort()) {
+					dialog.addText(type === "equip3_4" ? "坐骑" : get.translation(type), true);
+					dialog.add([groups.get(type), "vcard"]);
+				}
+				return dialog;
+			},
+			select: [1, Infinity],
+			filter(button) {
+				const { slots } = lib.skill.yzs_zhanjia;
+				const types = slots(button.link[2]);
+				return !ui.selected.buttons.some(other => slots(other.link[2]).some(type => types.includes(type)));
+			},
+			filterOk() {
+				// 多栏装备一次占用多个栏位，选到没有可补充的装备为止。
+				return ui.selected.buttons.length > 0 && !get.event().dialog.buttons.some(lib.skill.yzs_zhanjia.chooseButton.filter);
+			},
+			check(button) {
+				return Math.max(0.1, get.equipValue({ name: button.link[2] }, get.player()) || 0);
+			},
+			backup(links) {
+				return {
+					audio:"yzs_zhanjia",
+					names: links.map(link => link[2]),
+					filterCard: () => false,
+					selectCard: -1,
+					async content(event, trigger, player) {
+						const { names } = get.info(event.name);
+						player.awakenSkill("yzs_zhanjia");
+						player.playEffectOL(current => lib.skill.yzs_zhanjia?.playArmor?.(current));
+						for (const name of names) {
+							if (!player.isIn()) break;
+							if (player.canEquip(name, true)) await player.equip(game.createCard(name));
+						}
+					},
+				};
+			},
+			prompt(links) {
+				return "战甲：装备" + links.map(link => "【" + get.translation(link[2]) + "】").join("、");
+			},
+		},
+		ai: { order: 11, result: { player: 3 } },
+	},
+	yzs_canting: {
+		limited: true,
+		enable: ["chooseToUse", "chooseToRespond"],
+		filter(event, player) {
+			let evt = event.getParent();
+			if (evt.name != "phaseUse" && evt.name != "_save") return false;
+			if (event.responded) return false;
+			return lib.skill.yzs_canting.clickableFilter(player);
+		},
+		init(player, skill) {
+			player.storage[skill] ??= false;
+			game.broadcastAll(current => current.yzs_InitShunfaji("yzs_canting"), player);
+		},
+		onremove(player) {
+			game.broadcastAll(current => {
+				for (const button of current.node.yzs_shunfajiButtons || []) {
+					if (button.innerHTML === get.translation("yzs_canting")) button.delete();
+				}
+			}, player);
+		},
+		clickable(player) {
+			player.yzs_UseShunfaji("yzs_canting");
+		},
+		clickableFilter(player) {
+			return player.isIn() && !player.awakenedSkills.includes("yzs_canting") &&
+				game.hasPlayer(t => t.countCards("h") > 0);
+		},
+		async clickableContent(event, trigger, player) {
+			const result = await player.chooseBool(get.prompt2("yzs_canting"))
+				.set("ai", () => lib.skill.yzs_canting.score(get.player()) > 0)
+				.forResult();
+			if (result.bool && lib.skill.yzs_canting.clickableFilter(player)) await player.useSkill("yzs_canting");
+		},
+		async content(event, trigger, player) {
+			player.awakenSkill("yzs_canting");
+			game.broadcastAll(
+				() => {
+					game.yzs_playAudio("ext:一中杀/audio/skill/yzs_canting1.mp3");
+				},
+			);
+			player.$fullscreenpop("领域展开", "fire")
+			setTimeout(() => {
+				player.$fullscreenpop("6 7 餐厅", "fire")
+			}, 1500)
+			game.broadcastAll(function (current) {
+				_status.tempMusic = `ext:一中杀/audio/FUNK MANDALA.mp3`;
+				game.yzs_playBackgroundMusic();
+
+				game.yzs_setMusicBackground("/extension/一中杀/image/background/yzs_canting.jpg");
+
+				game.yzs_onBackgroundMusicEnd(() => {
+					delete _status.tempMusic;
+					game.yzs_playBackgroundMusic();
+
+				}, { once: true });
+			}, player);
+			await new Promise(r => setTimeout(r, 4000))
+			game.broadcastAll(
+				() => {
+					game.yzs_playAudio("ext:一中杀/audio/skill/yzs_canting2.mp3");
+				},
+			);
+			player.$fullscreenpop("欢迎来到 6 7 餐厅", "fire")
+			setTimeout(() => {
+				player.$fullscreenpop("你必须吃完这些东西", "fire")
+				game.broadcastAll(
+					() => {
+						game.yzs_playAudio("ext:一中杀/audio/skill/yzs_canting3.mp3");
+					},
+				);
+			}, 2000)
+			const targets = game.filterPlayer().sortBySeat(player);
+			for (const target of targets) {
+				if (target.isIn()) await lib.skill.yzs_zhapi.replaceHand(target, "yzs_shit");
+			}
+			for (const target of targets) {
+				if (target.isAlive() && lib.skill.yzs_canting_lock.hasShit(target)) target.addSkill("yzs_canting_lock");
+			}
+		},
+		score(player) {
+			let score = 0;
+			for (const target of game.filterPlayer()) {
+				const count = target.countCards("h", card => card.name !== "yzs_shit");
+				if (!count) continue;
+				const value = count + (target.hp <= 1 ? 2 : 0);
+				score -= (target === player ? 1.5 : Math.sign(get.attitude(player, target))) * value;
+			}
+			return score;
+		},
+		ai: { order: 1, result: { player: player => lib.skill.yzs_canting.score(player) } },
+		subSkill: {
+			lock: {
+				charlotte: true,
+				mark: true,
+				marktext: "翔",
+				intro: { content: "手牌中仍有【翔】时，只能使用【翔】，不能使用或打出其他牌。" },
+				init() {
+					// 【翔】原本没有用牌 AI。被封锁时优先使用它，以便尽快恢复行动。
+					lib.card.yzs_shit.ai ??= {
+						order: 12, value: -1, useful: -1,
+						result: { target: (player, target) => target.hasSkill("yzs_canting_lock") ? 2 : 0 },
+					};
+				},
+				hasShit(player) {
+					return player.hasCard(card => card.name === "yzs_shit", "h");
+				},
+				mod: {
+					cardEnabled(card, player) {
+						if (card.name !== "yzs_shit" && lib.skill.yzs_canting_lock.hasShit(player)) return false;
+					},
+					cardEnabled2(card, player) {
+						if (card.name !== "yzs_shit" && lib.skill.yzs_canting_lock.hasShit(player)) return false;
+					},
+					cardRespondable(card, player) {
+						if (card.name !== "yzs_shit" && lib.skill.yzs_canting_lock.hasShit(player)) return false;
+					},
+					cardSavable(card, player) {
+						if (lib.skill.yzs_canting_lock.hasShit(player)) return false;
+					},
+				},
+				trigger: {
+					player: "loseAfter",
+					global: ["equipAfter", "addJudgeAfter", "gainAfter", "loseAsyncAfter", "addToExpansionAfter"],
+				},
+				forced: true,
+				popup: false,
+				firstDo: true,
+				filter(event, player) {
+					return !lib.skill.yzs_canting_lock.hasShit(player);
+				},
+				async content(event, trigger, player) {
+					player.removeSkill("yzs_canting_lock");
+				},
+			},
+		},
+	},
+	yzs_lvju: {
+		playGreenRoar,
+		limited: true,
+		enable: "phaseUse",
+		async content(event, trigger, player) {
+			player.awakenSkill("yzs_lvju");
+			player.playEffectOL(current => lib.skill.yzs_lvju?.playGreenRoar?.(current));
+			const num = player.getDamagedHp();
+			player.addTempSkill("yzs_lvju_buff");
+			if (num > 0) {
+				player.addMark("yzs_lvju_buff", num, false);
+				await player.draw(num);
+			}
+		},
+		subSkill: {
+			buff: {
+				charlotte: true,
+				mark: true,
+				marktext: "巨",
+				onremove: true,
+				intro: {
+					content(storage, player) {
+						return "本回合造成的伤害+1，出【杀】次数+" + player.countMark("yzs_lvju_buff");
+					},
+				},
+				mod: {
+					cardUsable(card, player, num) {
+						if (card.name === "sha") return num + player.countMark("yzs_lvju_buff");
+					},
+				},
+				trigger: { source: "damageBegin1" },
+				forced: true,
+				popup: false,
+				async content(event, trigger, player) {
+					trigger.num++;
+				},
+			},
+		},
+		ai: {
+			order: 10,
+			result: {
+				player(player) {
+					const lost = player.getDamagedHp();
+					const damage = player.countCards("hs", card => get.tag(card, "damage") && player.hasValueTarget(card));
+					return lost >= 2 || damage ? lost + damage : 0;
+				},
+			},
+		},
+	},
+	yzs_xiangzhi: {
+		playSnap, snapDelay,
+		audio: "ext:一中杀/audio/skill:1",
+		limited: true,
+		enable: "phaseUse",
+		forceDie: true,
+		async content(event, trigger, player) {
+			player.awakenSkill("yzs_xiangzhi");
+			// 每名其他角色独立判定，先确定名单，逐个结算死亡后再处理自己。
+			const victims = game.filterPlayer(t => t !== player).sortBySeat(player).filter(() => get.rand(2) === 0);
+			// 受影响的角色按座次逐一灰化，最后是发动者。死亡结算沿用同一份名单。
+			player.playEffectOL((caster, ...targets) => lib.skill.yzs_xiangzhi?.playSnap?.(caster, targets), ...victims);
+			await new Promise(resolve => setTimeout(resolve, lib.skill.yzs_xiangzhi.snapDelay(victims.length + 1)));
+			for (const target of victims) {
+				if (target.isIn()) await target.die();
+			}
+			if (player.isAlive()) await player.die();
+		},
+		ai: {
+			order: 0.5,
+			result: {
+				player(player) {
+					// 自己必死。保住主公，避免赔上优势局，只在己方形势危急时尝试。
+					if (player.hp > 1 || player === game.zhu || player.identity === "nei") return 0;
+					if (game.zhu?.isIn() && get.attitude(player, game.zhu) > 0) return 0;
+					const enemies = game.countPlayer(t => t !== player && get.attitude(player, t) < 0);
+					const allies = game.countPlayer(t => t !== player && get.attitude(player, t) > 0);
+					if (get.mode() === "identity" && player.identity === "fan" && game.zhu?.isIn()) {
+						return enemies >= allies + 1 ? 1 : 0;
+					}
+					return allies && enemies > allies + 2 ? 1 : 0;
+				},
+			},
 		},
 	},
 }

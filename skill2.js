@@ -10076,7 +10076,7 @@ const skills = {
 						trigger.num = x;
 						return;
 					}
-					let result = await trigger.player.chooseBool("你即将受到" + x + "点伤害<br>是否扣除" + num + "点体力上限以无效之？")
+					let result = await trigger.player.chooseBool("你即将受到" + x + "点伤害<br>是否扣除" + num + "点体力上限以无效之？否则你摸"+x+"张牌")
 						.set("ai", () => {
 							const player = get.player();
 							const damage = Math.ceil(player.hp / 2) - (player.hujia || 0);
@@ -10089,6 +10089,7 @@ const skills = {
 						player.playEffectOL(lib.skill.CrimsonShadow_yzs.Effect);
 					} else {
 						trigger.num = x;
+						await player.draw(x);
 					}
 				},
 			},

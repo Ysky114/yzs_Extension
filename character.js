@@ -1960,6 +1960,16 @@ const characters = {
 		names: "小花",
 		img: "extension/一中杀/image/yzs_Flowey.png",
 	},
+
+	yzs_mjAvengers: {
+		sex: "male",
+		group: "qun",
+		hp: 4,
+		skills: ["yzs_zhapi"],
+		names: "校园众人",
+		img: "extension/一中杀/image/yzs_mjAvengers.png",
+		dieAudios: ["ext:一中杀/audio/die/yzs_mjAvengers.mp3"],
+	},
 };
 
 const characterSubstitutes = {
@@ -2144,7 +2154,8 @@ const characterTitles = {
 	yzs_Regulus: `强欲大罪司教`,
 	yzs_Dio: `恶人的救世主`,
 	yzs_Levi: `兵长`,
-	yzs_Flowey:`王子的残骸`,
+	yzs_Flowey: `王子的残骸`,
+	yzs_mjAvengers:`爱慕贼宇宙`,
 };
 const characterIntros = {
 	Enrico_Pucci_yzs: `恩里克·普奇，通称“普奇神父”，漫画《JOJO的奇妙冒险：石之海》及其衍生作品中的反派角色。他是前作的大BOSS，乔斯达家族的宿敌——迪奥·布兰度的挚友。与迪奥一同追求名为“天堂”的存在。普奇担任绿海豚街监狱的教诲师，对神学有充分的了解与研究。在迪奥被远征埃及的星尘十字军杀死后，普奇继承了他的理想，致力于实现迪奥所描绘过的“天堂”。为了得到到达天堂的方法，他设计陷害了空条徐伦，使其被判刑进入绿海豚街监狱，以此为诱饵迫使空条承太郎现身并夺取其记忆，引发了《石之海》的故事。`,
@@ -2303,14 +2314,15 @@ const characterIntros = {
 	yzs_Regulus: `雷格鲁斯·柯尼亚斯是轻小说《Re：从零开始的异世界生活》及其衍生作品中的角色。作为魔女教大罪司教“强欲”担当，他拥有“狮子的心脏”和“小小的王”两种权能，能通过时间静止使攻击无效化，并将心脏寄存于妻子体内维持能力运转。其曾强娶希尔菲·埃尔玛特为妻，曾想强娶爱蜜莉雅、福尔图娜为妻。雷格鲁斯存活超过百年，曾以一人之力摧毁“佛拉基亚”帝国城塞都市盖库拉，并娶妻291人，残杀至仅存53人，选妻标准苛刻且要求妻子保持无表情状态。他表面宣称无欲，实则通过暴力强加自我价值观，性格极端自我。在水门都市篇中，其劫持爱蜜莉雅并引发与莱因哈鲁特·梵·阿斯特蕾亚的决战，最终因权能被破解导致心脏停跳，遭反复攻击后溺亡。现灵魂存在于被菜月昴吸收的“强欲”魔女因子中，在第四季“丧失篇”中登场。`,
 	yzs_Dio: `迪奥·布兰度，漫画《JOJO的奇妙冒险》及其衍生作品中的角色，贯穿全篇的重要反派，也是《JOJO的奇妙冒险:幻影之血》的主人公。他是邪恶的化身，是乔斯达家族的宿敌，被其信徒称作“恶人的救世主”。1881年，出身贫民窟的迪奥进入了乔斯达大宅，成为了乔斯达家的养子。他在此期间接触到了石鬼面的秘密，并于1887年杀害养父成为了吸血鬼。为了对抗迪奥，他的义兄弟乔纳森·乔斯达进行了波纹气功的修行与其战斗。1987年，与乔纳森肉体融合的迪奥从百年的沉睡中苏醒，他在埃及获得了一种名为“替身”的力量，并聚集了大量邪恶的信徒。为了打破血脉的诅咒，空条承太郎与其伙伴们组成了“星尘十字军”，在五十天内远赴埃及击杀迪奥，创造了一场奇迹之旅。`,
 	yzs_Levi: `帕拉迪岛城墙内调查兵团的士兵长、调查兵团特别作战班“利威尔班”班长，通常被称呼为“兵长”或“利威尔兵长”。`,
-	yzs_Flowey:`小花是游戏《Undertale》中的角色，外形为一朵黄色小花，是皇宫花园诞生的第一株金色花朵，承载着Asriel的意识。小花在遗迹初次登场，试图欺骗、袭击坠落之子Frisk，失败后便在地下全程观察、跟踪对方。在真和平路线中，它吸收人类与怪物的灵魂，恢复为Asriel；在中立路线中，它夺取六个人类灵魂化身为Omega Flowey，对应的战斗包含大量随机小游戏，战后玩家可以选择饶恕或击杀它；在屠杀路线中，小花起初因Frisk不断杀戮而将其视作Chara，并怂恿其继续前进；后来它意识到Frisk也会杀死自己，因而感到恐惧，最终恐惧求饶。在屠杀路线的新家，小花会进行长篇自白，讲述自己失去情感、反复轮回实验的过往。`,
+	yzs_Flowey: `小花是游戏《Undertale》中的角色，外形为一朵黄色小花，是皇宫花园诞生的第一株金色花朵，承载着Asriel的意识。小花在遗迹初次登场，试图欺骗、袭击坠落之子Frisk，失败后便在地下全程观察、跟踪对方。在真和平路线中，它吸收人类与怪物的灵魂，恢复为Asriel；在中立路线中，它夺取六个人类灵魂化身为Omega Flowey，对应的战斗包含大量随机小游戏，战后玩家可以选择饶恕或击杀它；在屠杀路线中，小花起初因Frisk不断杀戮而将其视作Chara，并怂恿其继续前进；后来它意识到Frisk也会杀死自己，因而感到恐惧，最终恐惧求饶。在屠杀路线的新家，小花会进行长篇自白，讲述自己失去情感、反复轮回实验的过往。`,
+	yzs_mjAvengers:`这是谁在看武将简介啊，真是扎啤吧。`,
 };
 const characterReplaces = {
 };
 const characterSort = {
 	normalPack_yzs: ["LU_Captain_xiangsiniao_yzs", "HuangJOJO_yzs", "changzhang_yzs", "WZZS_lilixin_yzs", "shenfu_Limu_yzs", "shenChangzhang_yzs",
 		"hunziKing_yzs", "Zbro_yzs", "Chino_yzs", "IceGirl_yzs", "ChengGuixiang_yzs", "OnionMan_yzs", "BoFengShuiKun_yzs", "WaiJiaoDaChen_yzs",
-		"DaZuo_yzs", "ChenJiahao_yzs", "YanLaFeng_yzs", "Jovanlin_yzs","yzs_Mazhikang"],
+		"DaZuo_yzs", "ChenJiahao_yzs", "YanLaFeng_yzs", "Jovanlin_yzs", "yzs_Mazhikang","yzs_mjAvengers"],
 	stormPack_yzs: ["JiLiangJiTao_yzs", "lianhua_yzs", "yagamiLight_yzs", "Noir_yzs", "Floris_yzs", "Seele_Vollerei_yzs", "NatsukiSubaru_yzs",
 		"TimeThief_yzs", "Patriot_yzs", "QiGongMaster_yzs", "yinBochen_yzs", "Reze_yzs", "Ren_yzs", "Alastor_yzs", "TimeGuard_yzs", "LoverW_yzs",
 		"Frisk_yzs", "Yan_yzs", "DarkKnight_yzs", "BaiLu_yzs", "HaiWeier_yzs", "DomenicoPucci_yzs", "Rafau_yzs", "Arlecchino_yzs", "GunTwins_yzs",
@@ -2334,7 +2346,7 @@ const characterSort = {
 	    "yzs_TakabaFumihiko"],
 	SCPPack_yzs: ["SCP096_yzs", "SCP173_yzs", "SCP079_yzs", "SCP049_yzs", "SCP106_yzs", "LightCB_yzs","SCP939_yzs"],
 	BOSSPack_yzs: ["SixSoulsFlowey_yzs", "MegumiSukuna_yzs"],
-	SpecialPack_yzs: [ "FoolSeele_Vollerei_yzs"],
+	SpecialPack_yzs: ["FoolSeele_Vollerei_yzs"],
 };
 export { characterSubstitutes, characterTitles, characterIntros, characterReplaces, characterSort };
 export default characters;

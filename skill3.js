@@ -7993,7 +7993,7 @@ const skills = {
 		},
 		async content(event, trigger, player) {
 			await player.draw();
-			if (player.countCards("h") < player.getHandcardLimit()) return;
+			if (player.countCards("h") <= player.getHandcardLimit()) return;
 			if (player.countDiscardableCards(player, "he") > 0) {
 				let result = await player.chooseToDiscard('he', 1,true)
 					.set("user", trigger.player)
@@ -8057,20 +8057,26 @@ const skills = {
 		canSwap(player, target) {
 			if (target == player || target.hasSkill("hidden_yzs")) return false;
 			if (Math.abs(player.countCards("h") - target.countCards("h")) > 1) return false;
-			return !player.getStorage("hairu_yzs_used").includes(target);
+			return true
 		},
 		filter(event, player) {
 			return game.hasPlayer(target => lib.skill.hairu_yzs.canSwap(player, target));
 		},
 		filterTarget(card, player, target) {
+			if (player.getStorage("hairu_yzs_used").includes(target)) return false;
+			if (player == target) return true;
 			return lib.skill.hairu_yzs.canSwap(player, target);
 		},
 		async content(event, trigger, player) {
 			player.addTempSkill("hairu_yzs_used", { player: ["phaseUseAfter", "phaseAfter"] });
 			// 在交换前同步记录，客机不依赖历史记录或父事件判断发动次数。
 			player.markAuto("hairu_yzs_used", [event.target]);
-			lib.skill.hairu_yzs.playEffect(event.target);
-			await player.swapHandcards(event.target);
+			if (player == event.target) {
+				await player.draw(2);
+			} else {
+				lib.skill.hairu_yzs.playEffect(event.target);
+				await player.swapHandcards(event.target);
+			}
 		},
 		ai: {
 			order: 6,
