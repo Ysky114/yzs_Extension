@@ -4,8 +4,8 @@ const crypto = require('crypto');
 
 const EXT_DIR = __dirname;    // 始终以脚本所在的扩展目录为准
 const OUTPUT = 'manifest.json';
-// 测试和开发工具目录不参与游戏更新，避免删除测试后遗留的清单项阻断下载。
-const EXCLUDED_DIRS = new Set(['tests', 'test', 'node_modules', '.git', '.github']);
+// 与 update.js 的 LOCAL_ONLY 保持一致。静默更新缓存、恢复记录和本地打包文件不发布。
+const EXCLUDED_DIRS = new Set(['backup', 'tests', 'test', 'node_modules', '.git', '.github']);
 // 只读取版本常量，不执行依赖游戏环境的 extension.js。
 const extensionSource = fs.readFileSync(path.join(EXT_DIR, 'extension.js'), 'utf-8');
 const versionMatch = extensionSource.match(/^\s*const\s+EXTENSION_VERSION\s*=\s*(['"])(\d+(?:\.\d+)*)\1\s*;?[ \t]*(?:\/\/[^\r\n]*)?\r?$/m);
@@ -20,7 +20,8 @@ function walkDir(dir, baseDir, fileList = []) {
 	const entries = fs.readdirSync(dir, { withFileTypes: true });
 	for (const entry of entries) {
 		if (entry.name === OUTPUT) continue;
-		if (entry.isDirectory() && EXCLUDED_DIRS.has(entry.name)) continue;
+		if (entry.isDirectory() && EXCLUDED_DIRS.has(entry.name.toLowerCase())) continue;
+		if (/\.(?:bak|zip)$/i.test(entry.name)) continue;
 		if (/\.(test|spec)\.[cm]?js$/i.test(entry.name)) continue;
 		const fullPath = path.join(dir, entry.name);
 		const relativePath = path.relative(baseDir, fullPath).replace(/\\/g, '/');

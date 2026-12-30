@@ -1809,7 +1809,7 @@ const translates = {
 
 	ziqi_yzs: `自弃`, 
 	ziqi_yzs_info:`锁定技：游戏开始时和你的出牌阶段结束时，你将1张手牌当做【乐不思蜀】对自己使用。<br>
-    你的黑色【杀】视为【借刀杀人】。<br>你造成或受到伤害时，本技能本回合失效。`,
+    你的黑色【杀】视为【借刀杀人】。<br>你造成或受到伤害时，摸1张牌，本技能本回合失效。`,
 
 	newLife_yzs: `新生！`,
 	newLife_yzs_info: `锁定技：你杀死角色后获得其全部手牌并恢复1点体力。然后你永久获得序数＝你杀死角色数项的效果：<br>
@@ -2113,7 +2113,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_huannaoshushi_info: `隐匿技：你首次登场时，获得${get.poptip("yzs_zhoulingcaoshu")}。<br>
 	每名角色限1次：结束阶段，你可选择1名已死亡的角色，你用其角色牌上的技能替换你因本技能获得的技能，调整体力上限至与其相同，然后调整体力至1点并隐匿。`,
 	yzs_yumenjiang: `狱门疆`,
-	yzs_yumenjiang_info: `隐匿技：你登场时，若于自己回合内，你摸2张牌；否则你可失去本技能以令当前回合角色结束回合并调离至其下一轮结束。`,
+	yzs_yumenjiang_info: `隐匿技：你登场时，可失去本技能以令当前回合角色结束回合并调离至下一轮结束。若为你，无论如何你先摸2张牌。`,
 
 	yzs_zhoulingcaoshu: `咒灵操术`,
 	yzs_zhoulingcaoshu_info: `每回合限1次：需要时，你可将手牌当做【无懈可击】或【闪】使用。你响应牌后，将之扣置于角色牌上，你可如手牌般使用或打出因此扣置的牌。`,
@@ -2183,13 +2183,13 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 	yzs_zhapi_info: `锁定技：每轮开始时，你获得${get.poptip("yzs_jinmang")}、${get.poptip("yzs_xiaoshi")}、${get.poptip("yzs_zhanjia")}、
 	${get.poptip("yzs_canting")}、${get.poptip("yzs_lvju")}其中之一，若均获得则获得${get.poptip("yzs_xiangzhi")}。`,
 	yzs_jinmang: `金蟒`,
-	yzs_jinmang_info: `限定技：出牌阶段，你可令1名角色将手牌全部替换为点数花色随机的【无中生有】，然后其余角色依次可将1张手牌当做无距离限制的【顺手牵羊】对其使用。`,
+	yzs_jinmang_info: `限定技：出牌阶段，你可令1名角色将半数取上张手牌替换为点数花色随机的【无中生有】，然后其余角色依次可将1张手牌当做无距离限制的【顺手牵羊】对其使用。`,
 	yzs_xiaoshi: `消食`,
 	yzs_xiaoshi_info: `限定技：出牌阶段，你可指定1名其他角色。直至其下回合结束前，其每使用1张牌时随机弃1张牌。`,
 	yzs_zhanjia: `战甲`,
 	yzs_zhanjia_info: `限定技：出牌阶段，你可从本局可出现的装备牌中按副类别各选1张，然后获得并装备之。`,
 	yzs_canting: `餐厅`,
-	yzs_canting_info: `限定技：${get.poptip("wuyongchang_yzs")}：你令所有角色的手牌替换为点数花色随机的${get.poptip("yzs_shit")}，然后所有角色不可使用或打出【翔】以外的牌直至其失去所有的【翔】。`,
+	yzs_canting_info: `限定技：${get.poptip("wuyongchang_yzs")}：你令所有角色的半数取上张手牌替换为点数花色随机的${get.poptip("yzs_shit")}，然后所有角色不可使用或打出【翔】以外的牌直至其失去所有的【翔】。`,
 	yzs_lvju: `绿巨`,
 	yzs_lvju_info: `限定技：出牌阶段，你可摸X张牌，本回合你造成伤害+1、出【杀】数+X。(X为你已损体力值)`,
 	yzs_xiangzhi: `响指`,

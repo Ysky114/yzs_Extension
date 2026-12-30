@@ -3656,7 +3656,6 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			const target = _status.currentPhase;
 			if (target == player) {
 				await player.draw(2);
-				return;
 			}
 			const result = await player.chooseBool(`狱门疆：是否失去本技能，结束当前角色(${get.translation(_status.currentPhase)})的回合并将其调离至全场下一轮结束？`)
 				.set("choice", get.attitude(player, target) < 0 &&
@@ -5740,7 +5739,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 					// 第 0 步结束于 phaseDrawBegin1 之后，保留其他技能的固定摸牌数和加减值。
 					if (state !== "end" || draw.step !== 0 || draw.numFixed) return;
 					if (draw.player === player && draw._extraPhaseReason === "yzs_TheWorld") {
-						draw.num += player.maxHp - 2;
+						draw.num += player.maxHp-2;
 					}
 				});
 			}
@@ -5843,7 +5842,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 		mod: {
 			cardUsable: function (card, player, num) {
 				if (card.name === "sha" && lib.skill.yzs_TheWorld.isTimeStopTurn(_status.event, player)) {
-					return num + player.maxHp - 1;
+					return num + player.maxHp-1;
 				}
 			},
 		},
@@ -7072,7 +7071,8 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			const cards = target.getCards("h");
 			if (!cards.length) return;
 			// 按本次实际失去的手牌数补牌，失去牌时额外获得的手牌不参与替换。
-			const move = target.loseToDiscardpile(cards);
+			let num = Math.ceil(cards.length / 2);
+			const move = target.loseToDiscardpile(cards.randomGet(num));
 			await move;
 			const count = move.done?.hs?.length;
 			if (!count || !target.isAlive()) return;

@@ -1709,6 +1709,7 @@ const skills = {
 			if (_status.currentPhase == player) {
 				game.trySkillAudio("ziqi_yzs")
 			}
+			await player.draw();
 			player.tempBanSkill("ziqi_yzs")
 		}
 	},

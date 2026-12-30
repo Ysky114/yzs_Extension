@@ -1,6 +1,6 @@
 {
-  "version": "0.99.7.8",
-  "update": "0.99.7.8",
+  "version": "0.99.7.9",
+  "update": "0.99.7.9",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -767,7 +767,7 @@
     "character.js": "7fb7f468862dc4d48a4ffd8426116a7447c2368d",
     "dynamicTranslate.js": "e19d27f2a269e1903c638c558c882b7939ce4463",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "55686ae56db818ed3b6281cb6c2591d03f86808f",
+    "extension.js": "b8abaa2b1a4ffca7e0b97567ecb716eeb3c918ce",
     "func/effects.js": "ede1c6e44f7056193ba6f7aae45b561b5f534549",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
@@ -775,7 +775,7 @@
     "func/recordView.js": "5cb7b518de9bcfd179060b87bda80f52c3f355ad",
     "func/settle.js": "ec1e4d0a9e331f8b57862515cfd5c517f625771d",
     "func/trigger.js": "1b29ee0e453bfae8bd78bdf4c815281963d926d8",
-    "genManifest.js": "3d491d52d23781bdf376472480fb103e01cee0d0",
+    "genManifest.js": "5edb2ea484510d53c2a8611ff25306799a5f03ee",
     "image/AdmiredWitch_yzs.png": "7aa1424e93435d7ae1a0e8822773f929e588e8de",
     "image/aiqi_yzs_discard.png": "6dbb7e741cc9dd7f50ec0613dd533c6b8ccb4fbb",
     "image/AiSi_yzs.png": "4a242b4c265fa10cdf36b61f7935a2adf11df43c",
@@ -1201,9 +1201,9 @@
     "skill3.js": "7f2bcbfcdb1cdf113fd0ed3da6b04d8fc5315ace",
     "skill4.js": "6da044788fede91a0f20b09c6e4bdaae4179487f",
     "skill5.js": "d7444bf03b34bfc42ec7ce9093900797238787f2",
-    "skill6.js": "3bad1b43611941c9016983580c8460cc448a63d9",
-    "skill7.js": "222aaef7f31e3f156f152e54c71169372533400e",
-    "translate.js": "48e78d08ed78a7dce7812f1565dbaf308244658a",
-    "update.js": "be50e83284bedd6bd563691225f59c09867e3955"
+    "skill6.js": "958926e4a5653d6fc98f656f4eb04428f57b9c57",
+    "skill7.js": "d07f9420d6876dc6d88f24166623d8a69acd9a4d",
+    "translate.js": "8dcd756c40e60d4f2a906b3191612356a4ab5448",
+    "update.js": "41375fd782564d14f1a8e9a772eda3b093375498"
   }
 }

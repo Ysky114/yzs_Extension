@@ -1,24 +1,104 @@
 import { lib, game, ui, get, ai, _status } from "../../noname.js";
-import characters from "./character.js";
-import { characterSubstitutes, characterTitles, characterIntros, characterReplaces, characterSort } from "./character.js";
-import skills from "./skill.js";
-import skills1 from "./skill1.js";
-import skills2 from "./skill2.js";
-import skills3 from "./skill3.js";
-import skills4 from "./skill4.js";
-import skills5 from "./skill5.js";
-import skills6 from "./skill6.js";
-import skills7 from "./skill7.js";
-import translates from "./translate.js";
-import dynamicTranslates from "./dynamicTranslate.js";
-import update from "./update.js";
-import { installMediaGuards } from "./func/media.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.7.8";
+const EXTENSION_VERSION = "0.99.7.9";
+export const type = "extension";
 
-/** @type { importExtensionConfig } */
-game.import("extension", function (lib, game, ui, get, ai, _status) {
+// 启动安装与中断恢复移植自《朔夜》v0.1.80。先安装，后导入，避免本次启动仍使用旧模块。
+let startupError;
+const cache = "extension/一中杀/backup/yzs-update/";
+const journal = cache + "yzs-install.json";
+
+// 安装器自身也可能是上次更新的目标。入口只负责救回缺失或被截断的安装器，
+// 其余文件由安装器统一核对，恢复前不加载技能。
+async function ensureInstaller() {
+	const { format, id, rows } = JSON.parse(new TextDecoder().decode(await game.promises.readFile(journal)));
+	if (format !== 1 || typeof id !== "string" || !/^yzs-backup-\d{10,16}-[a-z0-9]{1,16}$/.test(id) || !Array.isArray(rows)) {
+		throw new Error("一中杀安装记录损坏，已保留备份");
+	}
+	const i = rows.findIndex(row => row.file === "update.js");
+	if (i < 0) return;
+	const path = "extension/一中杀/update.js";
+	const digest = async data => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", data)),
+		byte => byte.toString(16).padStart(2, "0")).join("");
+	const { oldHash, hash } = rows[i];
+	let current;
+	if (await game.promises.checkFile(path) === 1) {
+		current = await game.promises.readFile(path);
+		const actual = await digest(current);
+		if (actual === oldHash || actual === hash) return;
+	}
+	const before = await game.promises.readFile(cache + id + "-" + i + ".bak");
+	if (await digest(before) !== oldHash) throw new Error("旧安装器备份校验失败");
+	if (current?.byteLength) {
+		const partial = new Uint8Array(current);
+		function isPrefixOf(data) {
+			const full = new Uint8Array(data);
+			return partial.length < full.length && partial.every((byte, index) => byte === full[index]);
+		}
+		// 写入新版和恢复旧版的过程都有可能被打断。
+		if (!isPrefixOf(before)) {
+			if (typeof hash !== "string" || !/^[a-f0-9]{40}$/.test(hash)) throw new Error("安装器记录无效");
+			const key = await digest(new TextEncoder().encode("update.js"));
+			const staged = await game.promises.readFile(cache + "yzs-" + hash + "-" + key + ".part");
+			if (await digest(staged) !== hash || !isPrefixOf(staged)) {
+				throw new Error("安装器已有其他改动，已保留文件和备份");
+			}
+		}
+	}
+	if (_status.gameStarted || game.online || game.importedPack) throw new Error("当前不能恢复安装器");
+	const defer = typeof lib.status?.reload === "number" && typeof game.reload2 === "function";
+	game.importedPack = true;
+	if (defer) lib.status.reload++;
+	try {
+		await game.promises.writeFile(before, "extension/一中杀", "update.js");
+		if (await digest(await game.promises.readFile(path)) !== oldHash) throw new Error("旧安装器恢复失败");
+	} finally {
+		if (game.importedPack === true) game.importedPack = false;
+		if (defer) game.reload2();
+	}
+}
+
+// 先处理上次下载的文件，再加载本次对局。安装器使用独立的模块地址，
+// 以免它们占用新版本的模块缓存。这里不连更新源，也不调用 game.reload()。
+async function prepareLaunch() {
+	try {
+		if (typeof game.checkFile === "function" && await game.promises.checkFile(cache + "yzs-install.ready") === 1) {
+			await ensureInstaller();
+			const { recoverInterruptedUpdate } = await import("./update.js?yzs-recovery");
+			return await recoverInterruptedUpdate();
+		}
+		if (lib.config.extension_一中杀_enable === false || !localStorage.getItem("yzs_pending_update")) return;
+		const installer = await import("./update.js?yzs-startup");
+		const version = await installer.installPendingUpdate(EXTENSION_VERSION);
+		if (installer.updateStatus.startsWith("更新未完成")) startupError = installer.updateStatus;
+		return version;
+	} catch (error) {
+		startupError = "启动安装未完成：" + (error.message || error);
+		console.warn("[一中杀] 未能安装预下载的更新", error);
+	}
+}
+
+export default async function (...args) {
+	const entryVersion = await prepareLaunch();
+	if (entryVersion) {
+		// 入口自身也更新了，本次重开直接交给新入口，避免再重启一次。
+		const entry = await import("./extension.js?yzs=" + entryVersion);
+		return entry.default(...args);
+	}
+	const [
+		{ default: characters, characterSubstitutes, characterTitles, characterIntros, characterReplaces, characterSort },
+		{ default: skills }, { default: skills1 }, { default: skills2 }, { default: skills3 },
+		{ default: skills4 }, { default: skills5 }, { default: skills6 }, { default: skills7 },
+		{ default: translates }, { default: dynamicTranslates }, { installMediaGuards }, updater,
+	] = await Promise.all([
+		import("./character.js"),
+		import("./skill.js"), import("./skill1.js"), import("./skill2.js"), import("./skill3.js"),
+		import("./skill4.js"), import("./skill5.js"), import("./skill6.js"), import("./skill7.js"),
+		import("./translate.js"), import("./dynamicTranslate.js"), import("./func/media.js"), import("./update.js"),
+	]);
+	const checkLabel = '<span style="color:#4caf50;text-decoration:underline">检查更新</span>';
+	/** @type { importExtensionConfig } */
 	return {
 		name: "一中杀",
 		editable:false,
@@ -690,7 +770,10 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				},
 			];
 			game.showExtensionChangeLog(gengxin_yzs, "一中杀");
-			if (lib.config.extension_一中杀_auto_update && navigator.onLine) update(false, EXTENSION_VERSION);
+			// 本体解除加载超时检查后再联网。联机各端各自下载，当前对局继续使用已加载的版本。
+			const check = () => updater.startAutoUpdate(EXTENSION_VERSION);
+			if (Array.isArray(lib.onfree)) lib.onfree.push(check);
+			else check();
 		
 		},
 		help: {},
@@ -721,6 +804,20 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				intro: "开启后，六魂花、宿傩（伏黑惠）和五条悟可进入随机将池；仍遵循手动禁将及“一键禁用”设置。重启游戏后生效；联机随机将池由房主设置决定。",
 				init: false,
 			},
+			version_display: {
+				name: "<span style=\"color:#ffa348\">当前版本：v" + EXTENSION_VERSION + "</span>",
+				clear: true,
+				intro: "点击查看更新进度、待安装版本和检查结果。",
+				onclick() {
+					const lines = ["《一中杀》当前版本 v" + EXTENSION_VERSION];
+					if (startupError) lines.push(startupError);
+					if (updater.pendingVersion && !updater.updateStatus.startsWith("v" + updater.pendingVersion + " ")) {
+						lines.push("已下载并保留 v" + updater.pendingVersion);
+					}
+					lines.push(updater.updateStatus);
+					alert(lines.join("\n"));
+				},
+			},
 			update_source: {
 				name: `<font color="#9c27b0">更新镜像源`,
 				init: "0",
@@ -738,25 +835,39 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 				intro: "开启后，在线更新将跳过音频、视频和图片等大文件，仅更新代码、样式和配置文件，显著加快更新速度。",
 			},
 			auto_update: {
-				name: `<font color="#e91e63">自动检测更新`,
+				name: `<font color="#e91e63">自动静默更新</font>`,
 				init: true,
-				intro: "启动游戏时自动检查更新",
+				intro: "启动时按清单检查一次本地缺失文件，即使版本和清单都相同也会自动补齐。极速更新仅检查代码、样式和配置。之后每10分钟检查仓库改动，遇到本地修改冲突会暂停。单机和联机都能边玩边下，不弹窗、不自动重启。重启游戏或联机重载页面后生效。点「当前版本」查看进度和结果。",
+				onclick(enabled) {
+					game.saveExtensionConfig("一中杀", "auto_update", enabled);
+					if (enabled) updater.startAutoUpdate(EXTENSION_VERSION);
+					else updater.stopAutoUpdate();
+				},
 			},
 			check_update: {
-				name: `<span style="color:#4caf50;text-decoration: underline">检查更新`,
+				name: checkLabel,
+				intro: "手动检查可修复同版本文件。再次点击可停止检查或下载。对局中和联机时只下载，重启后生效。单机对局外可确认安装并重启。",
 				clear: true,
 				onclick: async function () {
-					this.innerHTML = `<span style="color:#f61515ff;text-decoration: underline">正在检测更新...`;
-					try {
-						await update(true, EXTENSION_VERSION);
-						this.innerHTML = `<span style="color:#4caf50;text-decoration: underline">检查完成`;
-					} catch {
-						this.innerHTML = `<span style="color:#f44336;text-decoration: underline">更新失败`;
+					if (this.yzsChecking) {
+						this.textContent = updater.cancelUpdate() ? "正在取消…" : "正在安装，请稍候";
+						return;
 					}
-					setTimeout(() => {
-						this.innerHTML = `<span style="color:#4caf50;text-decoration: underline">检查更新`;
-					}, 2000);
-				}
+					clearTimeout(this.yzsReset);
+					this.yzsChecking = true;
+					this.innerHTML = `<span style="color:#ffa348">检查中 · 点击取消</span>`;
+					try {
+						await updater.default(true, EXTENSION_VERSION);
+						this.textContent = "检查结束";
+					} catch {
+						this.textContent = "更新失败";
+					} finally {
+						this.yzsChecking = false;
+						this.yzsReset = setTimeout(() => {
+							this.innerHTML = checkLabel;
+						}, 2000);
+					}
+				},
 			},
 			"yzs_bgm": {
 				name: `<font color="#e91e63">专属BGM<small>(下局生效)`,
@@ -816,5 +927,5 @@ game.import("extension", function (lib, game, ui, get, ai, _status) {
 			version: EXTENSION_VERSION,
 		},
 		files: {}, connect: true
-	}
-})
+	};
+}

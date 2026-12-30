@@ -6251,6 +6251,7 @@ const skills = {
 		filter(event, player) {
 			return event.player != player && event.cards && event.cards.length;
 		},
+		usable:1,
 		async content(event, trigger, player) {
 			const cards = player.getCards("h");
 			player.playEffectOL(lib.skill.IllusionStar_yzs.Effect);
