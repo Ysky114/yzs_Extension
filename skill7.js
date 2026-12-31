@@ -6637,6 +6637,7 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			};
 			frame = requestAnimationFrame(tick);
 		},
+		usable:1,
 		enable: "chooseToUse",
 		position: "h",
 		filterCard(card, player) {
@@ -6822,9 +6823,9 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			// 有多次有效出牌机会时继续出牌，否则摸两张牌并避开弃牌。
 			return plays < 2;
 		},
-		prompt2: "你可摸2张牌，然后调离至本回合结束",
+		prompt2: "你可摸1张牌，然后调离至本回合结束",
 		async content(event, trigger, player) {
-			await player.draw(2);
+			await player.draw();
 			if (!player.isIn()) return;
 			player.playEffectOL(lib.skill.yzs_qiandun.Effect);
 			await game.delay(0, 540);

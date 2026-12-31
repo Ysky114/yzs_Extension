@@ -1,7 +1,7 @@
 import { lib, game, ui, get, ai, _status } from "../../noname.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.7.9";
+const EXTENSION_VERSION = "0.99.8";
 export const type = "extension";
 
 // 启动安装与中断恢复移植自《朔夜》v0.1.80。先安装，后导入，避免本次启动仍使用旧模块。
@@ -157,7 +157,7 @@ export default async function (...args) {
 					"shenfu_Limu_yzs", "Chino_yzs", "ChengGuixiang_yzs", "BoFengShuiKun_yzs", "YanLaFeng_yzs", "yzs_Mazhikang", "yzs_Regulus",
 					"JiLiangJiTao_yzs", "Reze_yzs", "Alastor_yzs", "LoverW_yzs", "DomenicoPucci_yzs", "Arlecchino_yzs", "Stark_yzs", "Irumyuui_yzs",
 					"WhiteSnake_EnricoPucci_yzs", "wuyingYFY_yzs", "Unbelieve_xiangzi_yzs", "ChainsawCock_yzs", "Riko_yzs", "Yan_yzs", "LiTong_yzs",
-					"tangjiheChao_yzs", "DreamWitch_yzs", "jianSheng_yzs", "RenEmperor_yzs", "VanXiongFeng_yzs", "yzs_Dio", 
+					"tangjiheChao_yzs", "DreamWitch_yzs", "jianSheng_yzs", "RenEmperor_yzs", "VanXiongFeng_yzs", "yzs_Dio", "yzs_mjAvengers",
 					"LeiChenjing_yzs", "yzs_DragonSlayerLLX", "Patchouli_Knowledge_yzs", "Marisa_yzs", "Onozuka_Komachi_yzs", "PhantomEnsemble_yzs",
 					"Yuyuko_yzs", "Okina_yzs", "Mamizou_yzs", "Yugi_yzs", "DoremySweet_yzs", "ReiujiUtsuho_yzs", "KomeijiSatori_yzs", "Flandre_yzs",
 					"Marcus_yzs", "Serie_yzs", "Nanachi_yzs", "ZeninNaoya_yzs", "YoungGojo_yzs", "SCP173_yzs", "yzs_Ishigoriryu",

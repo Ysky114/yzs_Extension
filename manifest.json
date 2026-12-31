@@ -1,6 +1,6 @@
 {
-  "version": "0.99.7.9",
-  "update": "0.99.7.9",
+  "version": "0.99.8",
+  "update": "0.99.8",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -767,13 +767,14 @@
     "character.js": "7fb7f468862dc4d48a4ffd8426116a7447c2368d",
     "dynamicTranslate.js": "e19d27f2a269e1903c638c558c882b7939ce4463",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "b8abaa2b1a4ffca7e0b97567ecb716eeb3c918ce",
+    "extension.js": "94f400d1ac4af4b99626d09544789a0d1748de3c",
     "func/effects.js": "ede1c6e44f7056193ba6f7aae45b561b5f534549",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
     "func/records.js": "9b71c27b014015b0319ebbc57fd6d514380b7b40",
     "func/recordView.js": "5cb7b518de9bcfd179060b87bda80f52c3f355ad",
     "func/settle.js": "ec1e4d0a9e331f8b57862515cfd5c517f625771d",
+    "func/sixSouls.js": "36bbebd3356d0e6abf933c3abcea5ea40f6f9dfa",
     "func/trigger.js": "1b29ee0e453bfae8bd78bdf4c815281963d926d8",
     "genManifest.js": "5edb2ea484510d53c2a8611ff25306799a5f03ee",
     "image/AdmiredWitch_yzs.png": "7aa1424e93435d7ae1a0e8822773f929e588e8de",
@@ -1196,14 +1197,14 @@
     "LICENSE": "8624bcdae55baeef00cd11d5dfcfa60f68710a02",
     "README.md": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
     "skill.js": "142d8ff15bd5389a74127909108a51864010ce45",
-    "skill1.js": "317c5800737a58e97713f08e9925403ef68756a3",
+    "skill1.js": "a934c09cc8c93f8fc9e116cd7ae3f0103fe9361c",
     "skill2.js": "eedbbee96b320628849caa295bcb30bc82db7829",
     "skill3.js": "7f2bcbfcdb1cdf113fd0ed3da6b04d8fc5315ace",
     "skill4.js": "6da044788fede91a0f20b09c6e4bdaae4179487f",
     "skill5.js": "d7444bf03b34bfc42ec7ce9093900797238787f2",
     "skill6.js": "958926e4a5653d6fc98f656f4eb04428f57b9c57",
-    "skill7.js": "d07f9420d6876dc6d88f24166623d8a69acd9a4d",
-    "translate.js": "8dcd756c40e60d4f2a906b3191612356a4ab5448",
+    "skill7.js": "ca32165e34aca1a1d272d58c8e664321b7cd0ef8",
+    "translate.js": "0e5d630def344ec85f6578c608d2f9ade6ef1963",
     "update.js": "41375fd782564d14f1a8e9a772eda3b093375498"
   }
 }
