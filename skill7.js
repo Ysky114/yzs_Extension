@@ -7073,11 +7073,12 @@ ${get.poptip("yzs_shengjie")}吟唱-1。若你不为“钟映暄”，本回合�
 			if (!cards.length) return;
 			// 按本次实际失去的手牌数补牌，失去牌时额外获得的手牌不参与替换。
 			let num = Math.ceil(cards.length / 2);
-			const move = target.loseToDiscardpile(cards.randomGet(num));
+		//	game.log(cards.length,num)
+			const move = target.loseToDiscardpile(cards.randomGets(num));
 			await move;
 			const count = move.done?.hs?.length;
 			if (!count || !target.isAlive()) return;
-			const replacements = Array.from({ length: count }, () => game.createCard(name, lib.suit.randomGet(), get.rand(1, 13)));
+			const replacements = Array.from({ length: count }, () => game.createCard(name, lib.suit.randomGets(), get.rand(1, 13)));
 			// 已经交出手牌的角色即使在 loseAfter 触发【潜遁】，也应收到对应的新牌。
 			await target.gain(replacements, "draw").set("includeOut", true);
 		},
