@@ -1948,9 +1948,11 @@ window.yzs = function (lib, game, ui, get, ai, _status) {
 			if (event.overflow > 0) str += "溢出了" + get.cnNumber(event.overflow) + "点体力";
 			if (str != "") game.log(player, str);
 
-			if (num > 0) await player.changeHp(num, false);
-			else {
-				if (_status.dying.includes(player) && player.hp > player.storage.minHp_yzs) {
+			if (num > 0) {
+				await player.changeHp(num, false);
+			}
+			else if (num > 0 || event.overflow > 0) {
+				if (_status.dying.includes(player) && player.hp > (typeof player.storage.minHp_yzs == "number" ? player.storage.minHp_yzs : 0)) {
 					_status.dying.remove(player);
 					game.broadcast((list) => {
 						_status.dying = list;

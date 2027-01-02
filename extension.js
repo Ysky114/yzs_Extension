@@ -1,7 +1,7 @@
 import { lib, game, ui, get, ai, _status } from "../../noname.js";
 
 // 扩展版本唯一来源：更新检查、扩展信息和介绍共用，genManifest.js 自动读取。
-const EXTENSION_VERSION = "0.99.8.1";
+const EXTENSION_VERSION = "0.99.8.2";
 export const type = "extension";
 
 // 启动安装与中断恢复移植自《朔夜》v0.1.80。先安装，后导入，避免本次启动仍使用旧模块。

@@ -1,6 +1,6 @@
 {
-  "version": "0.99.8.1",
-  "update": "0.99.8.1",
+  "version": "0.99.8.2",
+  "update": "0.99.8.2",
   "files": {
     "audio/AIZO.mp3": "384bb588dcf01ab56528df3d9c8ee2abe04b376d",
     "audio/Battle Against A True Hero.mp3": "6c05c4dc356a87b1d7d138dedcf9109ae931134e",
@@ -767,7 +767,7 @@
     "character.js": "7fb7f468862dc4d48a4ffd8426116a7447c2368d",
     "dynamicTranslate.js": "e19d27f2a269e1903c638c558c882b7939ce4463",
     "extension.css": "000dcc4a18ffc5c5c9bfa11ee9c40f8b2e9d8f9c",
-    "extension.js": "dace1856697fe20c9f13d72a8bcc392974e44f7e",
+    "extension.js": "314b566aa83004e14e6d7b71d7ac240353a6b8f9",
     "func/effects.js": "ede1c6e44f7056193ba6f7aae45b561b5f534549",
     "func/media.js": "bd862257174bbb7c520178b0cb25bafc693c0482",
     "func/recordLegacy.js": "b8d9d703d0b8f9a706be06ef85d50085920c751d",
@@ -775,7 +775,7 @@
     "func/recordView.js": "5cb7b518de9bcfd179060b87bda80f52c3f355ad",
     "func/settle.js": "ec1e4d0a9e331f8b57862515cfd5c517f625771d",
     "func/sixSouls.js": "36bbebd3356d0e6abf933c3abcea5ea40f6f9dfa",
-    "func/trigger.js": "1b29ee0e453bfae8bd78bdf4c815281963d926d8",
+    "func/trigger.js": "8f49913f3618e8814bef1eb591d80e29b9f64fb2",
     "genManifest.js": "5edb2ea484510d53c2a8611ff25306799a5f03ee",
     "image/AdmiredWitch_yzs.png": "7aa1424e93435d7ae1a0e8822773f929e588e8de",
     "image/aiqi_yzs_discard.png": "6dbb7e741cc9dd7f50ec0613dd533c6b8ccb4fbb",
